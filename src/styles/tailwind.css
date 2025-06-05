@@ -1,0 +1,148 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Primary Colors */
+    --color-primary: #1a365d; /* Deep navy (primary) - blue-900 */
+    --color-primary-50: #f0f9ff; /* Light blue (50-level shade) - blue-50 */
+    --color-primary-100: #e0f2fe; /* Light blue (100-level shade) - blue-100 */
+    --color-primary-500: #0ea5e9; /* Medium blue (500-level shade) - blue-500 */
+    --color-primary-600: #0284c7; /* Medium dark blue (600-level shade) - blue-600 */
+    --color-primary-700: #0369a1; /* Dark blue (700-level shade) - blue-700 */
+    --color-primary-800: #075985; /* Darker blue (800-level shade) - blue-800 */
+    
+    /* Secondary Colors */
+    --color-secondary: #2d3748; /* Dark gray (secondary) - gray-700 */
+    --color-secondary-50: #f9fafb; /* Light gray (50-level shade) - gray-50 */
+    --color-secondary-100: #f3f4f6; /* Light gray (100-level shade) - gray-100 */
+    --color-secondary-200: #e5e7eb; /* Light gray (200-level shade) - gray-200 */
+    --color-secondary-300: #d1d5db; /* Light gray (300-level shade) - gray-300 */
+    --color-secondary-400: #9ca3af; /* Medium gray (400-level shade) - gray-400 */
+    --color-secondary-500: #6b7280; /* Medium gray (500-level shade) - gray-500 */
+    --color-secondary-600: #4b5563; /* Medium dark gray (600-level shade) - gray-600 */
+    
+    /* Accent Colors */
+    --color-accent: #ff6b6b; /* Warm coral (accent) - red-400 */
+    --color-accent-50: #fef2f2; /* Light red (50-level shade) - red-50 */
+    --color-accent-100: #fee2e2; /* Light red (100-level shade) - red-100 */
+    --color-accent-200: #fecaca; /* Light red (200-level shade) - red-200 */
+    --color-accent-500: #ef4444; /* Medium red (500-level shade) - red-500 */
+    --color-accent-600: #dc2626; /* Medium dark red (600-level shade) - red-600 */
+    --color-accent-700: #b91c1c; /* Dark red (700-level shade) - red-700 */
+    
+    /* Background Colors */
+    --color-background: #ffffff; /* Pure white (background) - white */
+    --color-surface: #f7fafc; /* Light gray (surface) - gray-50 */
+    --color-surface-100: #f8fafc; /* Soft white (surface-100) - slate-50 */
+    
+    /* Text Colors */
+    --color-text-primary: #1a202c; /* Dark charcoal (text-primary) - gray-900 */
+    --color-text-secondary: #4a5568; /* Medium gray (text-secondary) - gray-600 */
+    --color-text-tertiary: #718096; /* Light gray (text-tertiary) - gray-500 */
+    
+    /* Status Colors */
+    --color-success: #38a169; /* Success green (success) - green-600 */
+    --color-success-50: #f0fff4; /* Light green (50-level shade) - green-50 */
+    --color-success-100: #c6f6d5; /* Light green (100-level shade) - green-100 */
+    --color-success-500: #48bb78; /* Medium green (500-level shade) - green-500 */
+    
+    --color-warning: #d69e2e; /* Warning yellow (warning) - yellow-600 */
+    --color-warning-50: #fffbeb; /* Light yellow (50-level shade) - yellow-50 */
+    --color-warning-100: #fef3c7; /* Light yellow (100-level shade) - yellow-100 */
+    --color-warning-500: #f59e0b; /* Medium yellow (500-level shade) - yellow-500 */
+    
+    --color-error: #e53e3e; /* Error red (error) - red-600 */
+    --color-error-50: #fef2f2; /* Light red (50-level shade) - red-50 */
+    --color-error-100: #fee2e2; /* Light red (100-level shade) - red-100 */
+    --color-error-500: #ef4444; /* Medium red (500-level shade) - red-500 */
+  }
+
+  html {
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-text-primary);
+    line-height: 1.6;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Poppins', system-ui, sans-serif;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .font-headline {
+    font-family: 'Poppins', system-ui, sans-serif;
+  }
+
+  .font-body {
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-accent hover:bg-accent-600 text-white font-semibold py-3 px-6 rounded-lg transition-all duration-200 ease-in-out transform hover:-translate-y-0.5 hover:shadow-lg;
+  }
+
+  .btn-secondary {
+    @apply bg-primary hover:bg-primary-700 text-white font-semibold py-3 px-6 rounded-lg transition-all duration-200 ease-in-out transform hover:-translate-y-0.5 hover:shadow-lg;
+  }
+
+  .card {
+    @apply bg-white rounded-lg shadow-sm border border-secondary-200 p-6 transition-all duration-300 ease-in-out;
+  }
+
+  .card-hover {
+    @apply hover:shadow-md hover:-translate-y-1;
+  }
+
+  .input-field {
+    @apply w-full px-4 py-3 border border-secondary-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-all duration-200 ease-in-out;
+  }
+
+  .text-gradient {
+    @apply bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent;
+  }
+}
+
+@layer utilities {
+  .animation-delay-100 {
+    animation-delay: 0.1s;
+  }
+  
+  .animation-delay-200 {
+    animation-delay: 0.2s;
+  }
+  
+  .animation-delay-300 {
+    animation-delay: 0.3s;
+  }
+
+  .backdrop-blur-light {
+    backdrop-filter: blur(8px);
+    background: rgba(255, 255, 255, 0.9);
+  }
+
+  .shadow-soft {
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  }
+
+  .shadow-elevated {
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  }
+
+  .shadow-brand {
+    box-shadow: 0 4px 16px rgba(26, 54, 93, 0.08);
+  }
+
+  .shadow-brand-lg {
+    box-shadow: 0 10px 25px rgba(26, 54, 93, 0.15);
+  }
+}
