@@ -6,59 +6,22 @@
 
 @layer base {
   :root {
-    /* Primary Colors */
-    --color-primary: #1a365d; /* Deep navy (primary) - blue-900 */
-    --color-primary-50: #f0f9ff; /* Light blue (50-level shade) - blue-50 */
-    --color-primary-100: #e0f2fe; /* Light blue (100-level shade) - blue-100 */
-    --color-primary-500: #0ea5e9; /* Medium blue (500-level shade) - blue-500 */
-    --color-primary-600: #0284c7; /* Medium dark blue (600-level shade) - blue-600 */
-    --color-primary-700: #0369a1; /* Dark blue (700-level shade) - blue-700 */
-    --color-primary-800: #075985; /* Darker blue (800-level shade) - blue-800 */
-    
-    /* Secondary Colors */
-    --color-secondary: #2d3748; /* Dark gray (secondary) - gray-700 */
-    --color-secondary-50: #f9fafb; /* Light gray (50-level shade) - gray-50 */
-    --color-secondary-100: #f3f4f6; /* Light gray (100-level shade) - gray-100 */
-    --color-secondary-200: #e5e7eb; /* Light gray (200-level shade) - gray-200 */
-    --color-secondary-300: #d1d5db; /* Light gray (300-level shade) - gray-300 */
-    --color-secondary-400: #9ca3af; /* Medium gray (400-level shade) - gray-400 */
-    --color-secondary-500: #6b7280; /* Medium gray (500-level shade) - gray-500 */
-    --color-secondary-600: #4b5563; /* Medium dark gray (600-level shade) - gray-600 */
-    
-    /* Accent Colors */
-    --color-accent: #ff6b6b; /* Warm coral (accent) - red-400 */
-    --color-accent-50: #fef2f2; /* Light red (50-level shade) - red-50 */
-    --color-accent-100: #fee2e2; /* Light red (100-level shade) - red-100 */
-    --color-accent-200: #fecaca; /* Light red (200-level shade) - red-200 */
-    --color-accent-500: #ef4444; /* Medium red (500-level shade) - red-500 */
-    --color-accent-600: #dc2626; /* Medium dark red (600-level shade) - red-600 */
-    --color-accent-700: #b91c1c; /* Dark red (700-level shade) - red-700 */
-    
-    /* Background Colors */
-    --color-background: #ffffff; /* Pure white (background) - white */
-    --color-surface: #f7fafc; /* Light gray (surface) - gray-50 */
-    --color-surface-100: #f8fafc; /* Soft white (surface-100) - slate-50 */
-    
-    /* Text Colors */
-    --color-text-primary: #1a202c; /* Dark charcoal (text-primary) - gray-900 */
-    --color-text-secondary: #4a5568; /* Medium gray (text-secondary) - gray-600 */
-    --color-text-tertiary: #718096; /* Light gray (text-tertiary) - gray-500 */
-    
-    /* Status Colors */
-    --color-success: #38a169; /* Success green (success) - green-600 */
-    --color-success-50: #f0fff4; /* Light green (50-level shade) - green-50 */
-    --color-success-100: #c6f6d5; /* Light green (100-level shade) - green-100 */
-    --color-success-500: #48bb78; /* Medium green (500-level shade) - green-500 */
-    
-    --color-warning: #d69e2e; /* Warning yellow (warning) - yellow-600 */
-    --color-warning-50: #fffbeb; /* Light yellow (50-level shade) - yellow-50 */
-    --color-warning-100: #fef3c7; /* Light yellow (100-level shade) - yellow-100 */
-    --color-warning-500: #f59e0b; /* Medium yellow (500-level shade) - yellow-500 */
-    
-    --color-error: #e53e3e; /* Error red (error) - red-600 */
-    --color-error-50: #fef2f2; /* Light red (50-level shade) - red-50 */
-    --color-error-100: #fee2e2; /* Light red (100-level shade) - red-100 */
-    --color-error-500: #ef4444; /* Medium red (500-level shade) - red-500 */
+    /* Base Background */
+    --color-background: #f2f3f4; /* Off-white, neutral */
+    /* Orb Accent Colors */
+    --color-orb-indigo: #9c43fe; /* Indigo (from orb) */
+    --color-orb-cyan: #4cc2e9; /* Cyan (from orb) */
+    --color-orb-blue: #1014a0; /* Deep blue (from orb) */
+    /* Primary/Accent */
+    --color-primary: #1014a0; /* Deep blue (orb) */
+    --color-accent: #9c43fe; /* Indigo (orb) */
+    /* Text */
+    --color-text-primary: #1a202c;
+    --color-text-secondary: #4a5568;
+    /* Status */
+    --color-success: #38a169;
+    --color-warning: #d69e2e;
+    --color-error: #e53e3e;
   }
 
   html {
@@ -88,11 +51,19 @@
 
 @layer components {
   .btn-primary {
-    @apply bg-accent hover:bg-accent-600 text-white font-semibold py-3 px-6 rounded-lg transition-all duration-200 ease-in-out transform hover:-translate-y-0.5 hover:shadow-lg;
+    @apply bg-accent text-white font-semibold py-3 px-6 rounded-lg transition-all duration-200 ease-in-out transform hover:-translate-y-0.5 hover:shadow-lg;
+    /* Custom hover background since accent-600 is removed */
+    &:hover {
+      background-color: #7d36cb; /* 15% darker than #9c43fe */
+    }
   }
 
   .btn-secondary {
-    @apply bg-primary hover:bg-primary-700 text-white font-semibold py-3 px-6 rounded-lg transition-all duration-200 ease-in-out transform hover:-translate-y-0.5 hover:shadow-lg;
+    @apply bg-primary text-white font-semibold py-3 px-6 rounded-lg transition-all duration-200 ease-in-out transform hover:-translate-y-0.5 hover:shadow-lg;
+    /* Custom hover background since primary-700 is removed */
+    &:hover {
+      background-color: #0d117a; /* 15% darker than #1014a0 */
+    }
   }
 
   .card {
@@ -110,17 +81,30 @@
   .text-gradient {
     @apply bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent;
   }
+
+  .glassmorphic {
+    backdrop-filter: blur(16px);
+    background: rgba(255, 255, 255, 0.18);
+    box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.18);
+    border-radius: 1rem;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+  }
+
+  .btn-glow-rotate {
+    animation: glowRotate 2s linear infinite;
+    box-shadow: 0 0 16px 4px #9c43fe, 0 0 32px 8px #4cc2e9;
+  }
 }
 
 @layer utilities {
   .animation-delay-100 {
     animation-delay: 0.1s;
   }
-  
+
   .animation-delay-200 {
     animation-delay: 0.2s;
   }
-  
+
   .animation-delay-300 {
     animation-delay: 0.3s;
   }
@@ -144,5 +128,19 @@
 
   .shadow-brand-lg {
     box-shadow: 0 10px 25px rgba(26, 54, 93, 0.15);
+  }
+
+  .backdrop-blur-glass {
+    backdrop-filter: blur(16px);
+    background: rgba(255, 255, 255, 0.18);
+  }
+}
+
+@keyframes glowRotate {
+  0% {
+    box-shadow: 0 0 16px 4px #9c43fe, 0 0 32px 8px #4cc2e9;
+  }
+  100% {
+    box-shadow: 0 0 32px 8px #4cc2e9, 0 0 16px 4px #9c43fe;
   }
 }

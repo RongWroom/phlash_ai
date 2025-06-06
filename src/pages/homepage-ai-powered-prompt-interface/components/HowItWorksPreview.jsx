@@ -72,13 +72,13 @@ const HowItWorksPreview = () => {
                   {/* Step Icon */}
                   <div className={`w-16 h-16 rounded-xl flex items-center justify-center mb-4 ${
                     activeStep === index
-                      ? step.color === 'primary' ? 'bg-primary' : 
+                      ? step.color === 'primary' ? 'bg-primary' :
                         step.color === 'accent'? 'bg-accent' : 'bg-success' :'bg-secondary-300'
                   } transition-colors duration-300`}>
-                    <Icon 
-                      name={step.icon} 
-                      size={24} 
-                      color={activeStep === index ? "white" : "#6b7280"} 
+                    <Icon
+                      name={step.icon}
+                      size={24}
+                      color={activeStep === index ? "white" : "#6b7280"}
                     />
                   </div>
 
@@ -123,7 +123,7 @@ const HowItWorksPreview = () => {
                 <p className="text-text-secondary mb-6 leading-relaxed">
                   {steps[activeStep].description}
                 </p>
-                
+
                 <div className="space-y-3">
                   {steps[activeStep].features.map((feature, index) => (
                     <div key={index} className="flex items-center space-x-3">

@@ -249,13 +249,7 @@ const HowItWorks = () => {
               <Icon name="Sparkles" size={20} color="white" />
               <span>Start Your Search</span>
             </Link>
-            <Link
-              to="/match-results-photographer-showcase"
-              className="bg-white/10 hover:bg-white/20 text-white font-semibold py-4 px-8 rounded-lg transition-all duration-200 ease-in-out transform hover:-translate-y-0.5 border border-white/20 flex items-center space-x-2"
-            >
-              <Icon name="Camera" size={20} color="white" />
-              <span>Browse Photographers</span>
-            </Link>
+
           </div>
 
           <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-8 text-center">
