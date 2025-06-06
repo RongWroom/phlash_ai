@@ -64,7 +64,7 @@ const SuccessShowcase = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="text-center mb-12">
-          <h2 className="text-3xl lg:text-4xl font-headline font-light text-neutral-900 tracking-wider mb-4">
+          <h2 className="text-3xl lg:text-4xl font-headline font-light text-neutral-900 tracking-normal mb-6">
             See Our AI in Action
           </h2>
           <p className="text-xl text-neutral-600 leading-relaxed max-w-3xl mx-auto">

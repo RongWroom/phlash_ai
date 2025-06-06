@@ -60,7 +60,7 @@ const PromptInterface = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
         >
-          <h2 className="text-3xl md:text-4xl font-light tracking-tight text-neutral-900 mb-3">
+          <h2 className="text-3xl md:text-4xl font-light tracking-normal text-neutral-900 mb-3">
             Chat with Phlash!
           </h2>
           <p className="text-lg text-neutral-600 max-w-xl mx-auto">
