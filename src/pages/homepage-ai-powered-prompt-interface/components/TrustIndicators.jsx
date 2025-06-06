@@ -73,24 +73,24 @@ const TrustIndicators = () => {
   ];
 
   return (
-    <section className="py-16 lg:py-20 bg-surface">
+    <section className="py-24 bg-neutral-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Live Metrics */}
         <div className="text-center mb-16">
-          <h2 className="text-3xl lg:text-4xl font-headline font-bold text-primary mb-4">
+          <h2 className="text-3xl lg:text-4xl font-headline font-light text-neutral-900 tracking-wider mb-4">
             Trusted by Thousands
           </h2>
-          <p className="text-xl text-text-secondary mb-12 max-w-3xl mx-auto">
+          <p className="text-xl text-neutral-600 leading-relaxed mb-12 max-w-3xl mx-auto">
             Join the growing community of satisfied clients who found their perfect photographer through Phlash AI
           </p>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
             {trustMetrics.map((metric, index) => (
-              <div key={index} className="bg-white rounded-2xl p-6 shadow-soft hover:shadow-elevated transition-all duration-300">
+              <div key={index} className="bg-white rounded-lg p-6 shadow-md hover:shadow-lg border border-neutral-200 transition-all duration-300">
                 <div className={`w-12 h-12 rounded-xl flex items-center justify-center mx-auto mb-4 ${
-                  metric.color === 'primary' ? 'bg-primary' :
-                  metric.color === 'accent' ? 'bg-accent' :
-                  metric.color === 'warning'? 'bg-warning-500' : 'bg-success'
+                  metric.color === 'primary' ? 'bg-neutral-900' :
+                  metric.color === 'accent' ? 'bg-rose-400' :
+                  metric.color === 'warning'? 'bg-cyan-600' : 'bg-cyan-600'
                 }`}>
                   <Icon 
                     name={metric.icon} 
@@ -101,17 +101,17 @@ const TrustIndicators = () => {
                 
                 <div className="text-center">
                   <div className="flex items-center justify-center space-x-2 mb-2">
-                    <div className="text-3xl lg:text-4xl font-bold text-primary">
+                    <div className="text-3xl lg:text-4xl font-bold text-neutral-900">
                       {metric.value}
                     </div>
                     {metric.isLive && (
                       <div className="flex items-center space-x-1">
-                        <div className="w-2 h-2 bg-success rounded-full animate-pulse"></div>
-                        <span className="text-xs text-success font-medium">LIVE</span>
+                        <div className="w-2 h-2 bg-cyan-600 rounded-full animate-pulse"></div>
+                        <span className="text-xs text-cyan-700 font-medium">LIVE</span>
                       </div>
                     )}
                   </div>
-                  <div className="text-sm text-text-secondary font-medium">
+                  <div className="text-sm text-neutral-600 font-medium">
                     {metric.label}
                   </div>
                 </div>
@@ -121,25 +121,25 @@ const TrustIndicators = () => {
         </div>
 
         {/* Trust Badges */}
-        <div className="bg-white rounded-2xl shadow-elevated p-8 lg:p-12">
-          <h3 className="text-2xl font-headline font-bold text-primary text-center mb-8">
+        <div className="bg-white rounded-xl shadow-lg border border-neutral-200 p-8 lg:p-12">
+          <h3 className="text-2xl font-headline font-light text-neutral-900 text-center tracking-wide mb-8">
             Your Trust & Safety is Our Priority
           </h3>
           
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {trustBadges.map((badge, index) => (
               <div key={index} className="text-center group">
-                <div className="w-16 h-16 bg-gradient-to-br from-primary-50 to-accent-50 rounded-2xl flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform duration-300">
+                <div className="w-16 h-16 bg-gradient-to-br from-cyan-50 to-rose-50 rounded-xl flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform duration-300">
                   <Icon 
                     name={badge.icon} 
                     size={28} 
-                    className="text-primary group-hover:text-accent transition-colors duration-300" 
+                    className="text-cyan-600 group-hover:text-rose-400 transition-colors duration-300" 
                   />
                 </div>
-                <h4 className="font-semibold text-text-primary mb-2">
+                <h4 className="font-semibold text-neutral-900 mb-2">
                   {badge.title}
                 </h4>
-                <p className="text-sm text-text-secondary leading-relaxed">
+                <p className="text-sm text-neutral-600 leading-relaxed">
                   {badge.description}
                 </p>
               </div>
@@ -149,25 +149,25 @@ const TrustIndicators = () => {
 
         {/* Security Certifications */}
         <div className="mt-12 text-center">
-          <p className="text-sm text-text-tertiary mb-6">
+          <p className="text-sm text-neutral-400 mb-6">
             Certified and compliant with industry standards
           </p>
           <div className="flex flex-wrap justify-center items-center gap-8 opacity-60">
             <div className="flex items-center space-x-2">
-              <Icon name="Shield" size={20} className="text-text-tertiary" />
-              <span className="text-sm font-medium text-text-tertiary">SSL Secured</span>
+              <Icon name="Shield" size={20} className="text-neutral-400" />
+              <span className="text-sm font-medium text-neutral-400">SSL Secured</span>
             </div>
             <div className="flex items-center space-x-2">
-              <Icon name="Lock" size={20} className="text-text-tertiary" />
-              <span className="text-sm font-medium text-text-tertiary">GDPR Compliant</span>
+              <Icon name="Lock" size={20} className="text-neutral-400" />
+              <span className="text-sm font-medium text-neutral-400">GDPR Compliant</span>
             </div>
             <div className="flex items-center space-x-2">
-              <Icon name="CreditCard" size={20} className="text-text-tertiary" />
-              <span className="text-sm font-medium text-text-tertiary">PCI DSS</span>
+              <Icon name="CreditCard" size={20} className="text-neutral-400" />
+              <span className="text-sm font-medium text-neutral-400">PCI DSS</span>
             </div>
             <div className="flex items-center space-x-2">
-              <Icon name="Award" size={20} className="text-text-tertiary" />
-              <span className="text-sm font-medium text-text-tertiary">ISO 27001</span>
+              <Icon name="Award" size={20} className="text-neutral-400" />
+              <span className="text-sm font-medium text-neutral-400">ISO 27001</span>
             </div>
           </div>
         </div>
