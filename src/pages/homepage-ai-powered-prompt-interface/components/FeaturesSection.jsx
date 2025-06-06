@@ -107,7 +107,7 @@ const FeaturesSection = () => {
           whileInView="visible"
           viewport={{ once: true, amount: 0.3 }}
         >
-          <h2 className="text-3xl md:text-4xl font-light tracking-tight text-neutral-900">
+          <h2 className="text-3xl md:text-4xl font-light tracking-normal text-neutral-900">
             How Phlash AI Works
           </h2>
           <p className="mt-4 text-lg text-neutral-600 max-w-3xl mx-auto">
@@ -123,7 +123,7 @@ const FeaturesSection = () => {
           {processSteps.map((step) => (
             <motion.div
               key={step.id}
-              className={`p-6 lg:p-8 rounded-xl border cursor-pointer h-full flex flex-col`}
+              className={`p-6 lg:p-8 rounded-lg border cursor-pointer h-full flex flex-col`}
               variants={cardVariants}
               animate={activeStep === step.id ? 'active' : 'inactive'}
               transition={{ duration: 0.4, ease: 'easeInOut' }}
@@ -146,7 +146,7 @@ const FeaturesSection = () => {
             <motion.div 
               key={currentStepData.id} 
               id="detailed-process"
-              className="bg-white p-8 md:p-12 rounded-2xl shadow-xl border border-neutral-200"
+              className="bg-white p-8 md:p-12 rounded-xl shadow-xl border border-neutral-200"
               variants={detailedContentAnimation}
               initial="hidden"
               animate="visible"
@@ -159,7 +159,7 @@ const FeaturesSection = () => {
                   <ul className="space-y-3">
                     {currentStepData.features.map((feature, idx) => (
                       <li key={idx} className="flex items-center">
-                        <Icon name={feature.icon} size={20} className="text-emerald-500 mr-3 flex-shrink-0" />
+                        <Icon name={feature.icon} size={20} className="text-cyan-600 mr-3 flex-shrink-0" />
                         <span className="text-neutral-700">{feature.text}</span>
                       </li>
                     ))}
