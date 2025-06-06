@@ -55,7 +55,7 @@ const SuccessShowcase = () => {
       setCurrentExample((prev) => (prev + 1) % successExamples.length);
     }, 5000);
     return () => clearInterval(timer);
-  }, []);
+    }, [successExamples.length]);
 
   const currentData = successExamples[currentExample];
 

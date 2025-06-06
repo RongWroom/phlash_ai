@@ -4,8 +4,9 @@ import HeroSection from './components/HeroSection';
 import FeaturesSection from './components/FeaturesSection';
 import PromptInterface from './components/PromptInterface';
 import SuccessShowcase from './components/SuccessShowcase';
-import TrustIndicators from './components/TrustIndicators';
+// import TrustIndicators from './components/TrustIndicators';
 import TestimonialMarquee from './components/TestimonialMarquee';
+import Footer from './components/Footer';
 
 const Homepage = () => {
   return (
@@ -23,10 +24,13 @@ const Homepage = () => {
       <SuccessShowcase />
       
       {/* Trust Indicators */}
-      <TrustIndicators />
+      {/* <TrustIndicators /> */}
       
       {/* Testimonial Marquee */}
       <TestimonialMarquee />
+
+      {/* Footer */}
+      <Footer />
     </div>
   );
 };

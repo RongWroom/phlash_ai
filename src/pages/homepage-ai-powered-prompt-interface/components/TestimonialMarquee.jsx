@@ -79,7 +79,7 @@ const TestimonialMarquee = () => {
       setCurrentTestimonial((prev) => (prev + 1) % testimonials.length);
     }, 6000);
     return () => clearInterval(timer);
-  }, []);
+  }, [testimonials.length]);
 
   const nextTestimonial = () => {
     setCurrentTestimonial((prev) => (prev + 1) % testimonials.length);
@@ -92,58 +92,58 @@ const TestimonialMarquee = () => {
   const currentData = testimonials[currentTestimonial];
 
   return (
-    <section className="py-16 lg:py-20 bg-white">
+    <section className="py-24 bg-neutral-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="text-center mb-12">
-          <h2 className="text-3xl lg:text-4xl font-headline font-bold text-primary mb-4">
+          <h2 className="text-3xl lg:text-4xl font-headline font-light text-neutral-900 tracking-wider mb-4">
             What Our Clients Say
           </h2>
-          <p className="text-xl text-text-secondary max-w-3xl mx-auto">
+          <p className="text-xl text-neutral-600 leading-relaxed max-w-3xl mx-auto">
             Real stories from real clients who found their perfect photographer through Phlash AI
           </p>
         </div>
 
         {/* Main Testimonial Display */}
         <div className="max-w-4xl mx-auto">
-          <div className="bg-gradient-to-br from-surface to-primary-50 rounded-2xl p-8 lg:p-12 relative">
+          <div className="bg-white rounded-xl p-8 lg:p-12 relative border border-neutral-200 shadow-lg">
             {/* Navigation Arrows */}
             <button
               onClick={prevTestimonial}
-              className="absolute left-4 top-1/2 transform -translate-y-1/2 w-10 h-10 bg-white rounded-full shadow-soft hover:shadow-elevated flex items-center justify-center transition-all duration-200 hover:scale-110"
+              className="absolute left-4 top-1/2 transform -translate-y-1/2 w-10 h-10 bg-white rounded-full shadow-md hover:shadow-lg border border-neutral-200 flex items-center justify-center transition-all duration-200 hover:scale-110"
             >
-              <Icon name="ChevronLeft" size={20} className="text-primary" />
+              <Icon name="ChevronLeft" size={20} className="text-cyan-600" />
             </button>
             
             <button
               onClick={nextTestimonial}
-              className="absolute right-4 top-1/2 transform -translate-y-1/2 w-10 h-10 bg-white rounded-full shadow-soft hover:shadow-elevated flex items-center justify-center transition-all duration-200 hover:scale-110"
+              className="absolute right-4 top-1/2 transform -translate-y-1/2 w-10 h-10 bg-white rounded-full shadow-md hover:shadow-lg border border-neutral-200 flex items-center justify-center transition-all duration-200 hover:scale-110"
             >
-              <Icon name="ChevronRight" size={20} className="text-primary" />
+              <Icon name="ChevronRight" size={20} className="text-cyan-600" />
             </button>
 
             <div className="text-center">
               {/* Quote Icon */}
-              <div className="w-16 h-16 bg-primary rounded-full flex items-center justify-center mx-auto mb-6">
+              <div className="w-16 h-16 bg-cyan-600 rounded-full flex items-center justify-center mx-auto mb-6">
                 <Icon name="Quote" size={32} color="white" />
               </div>
 
               {/* Testimonial Content */}
-              <blockquote className="text-lg lg:text-xl text-text-primary leading-relaxed mb-8 max-w-3xl mx-auto">
+              <blockquote className="text-lg lg:text-xl text-neutral-700 leading-relaxed mb-8 max-w-3xl mx-auto">
                 "{currentData.content}"
               </blockquote>
 
               {/* Rating */}
               <div className="flex justify-center space-x-1 mb-6">
                 {[...Array(currentData.rating)].map((_, i) => (
-                  <Icon key={i} name="Star" size={20} className="text-warning-500 fill-current" />
+                  <Icon key={i} name="Star" size={20} className="text-rose-400 fill-current" />
                 ))}
               </div>
 
               {/* Client Info */}
               <div className="flex flex-col sm:flex-row items-center justify-center space-y-4 sm:space-y-0 sm:space-x-6">
                 <div className="flex items-center space-x-4">
-                  <div className="w-16 h-16 rounded-full overflow-hidden shadow-soft">
+                  <div className="w-16 h-16 rounded-full overflow-hidden shadow-md border border-neutral-200">
                     <Image
                       src={currentData.avatar}
                       alt={currentData.name}
@@ -151,26 +151,26 @@ const TestimonialMarquee = () => {
                     />
                   </div>
                   <div className="text-left">
-                    <div className="font-semibold text-text-primary text-lg">
+                    <div className="font-semibold text-neutral-900 text-lg">
                       {currentData.name}
                     </div>
-                    <div className="text-text-secondary">
+                    <div className="text-neutral-600">
                       {currentData.role}
                     </div>
-                    <div className="text-text-tertiary text-sm">
+                    <div className="text-neutral-400 text-sm">
                       {currentData.company}
                     </div>
                   </div>
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-center space-y-2 sm:space-y-0 sm:space-x-4 text-sm">
-                  <div className="flex items-center space-x-2 bg-white rounded-full px-3 py-1 shadow-soft">
-                    <Icon name="Camera" size={14} className="text-primary" />
-                    <span className="text-text-secondary">{currentData.projectType}</span>
+                  <div className="flex items-center space-x-2 bg-white rounded-full px-3 py-1 shadow-sm border border-neutral-200">
+                    <Icon name="Camera" size={14} className="text-cyan-600" />
+                    <span className="text-neutral-700">{currentData.projectType}</span>
                   </div>
-                  <div className="flex items-center space-x-2 bg-white rounded-full px-3 py-1 shadow-soft">
-                    <Icon name="MapPin" size={14} className="text-primary" />
-                    <span className="text-text-secondary">{currentData.location}</span>
+                  <div className="flex items-center space-x-2 bg-white rounded-full px-3 py-1 shadow-sm border border-neutral-200">
+                    <Icon name="MapPin" size={14} className="text-cyan-600" />
+                    <span className="text-neutral-700">{currentData.location}</span>
                   </div>
                 </div>
               </div>
@@ -185,7 +185,7 @@ const TestimonialMarquee = () => {
                 onClick={() => setCurrentTestimonial(index)}
                 className={`w-3 h-3 rounded-full transition-all duration-200 ${
                   index === currentTestimonial 
-                    ? 'bg-primary scale-125' :'bg-secondary-300 hover:bg-secondary-400'
+                    ? 'bg-cyan-600 scale-125' :'bg-neutral-300 hover:bg-neutral-400'
                 }`}
               />
             ))}
@@ -194,17 +194,17 @@ const TestimonialMarquee = () => {
 
         {/* Quick Stats from Testimonials */}
         <div className="mt-16 grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl mx-auto">
-          <div className="text-center p-6 bg-surface rounded-xl">
-            <div className="text-3xl font-bold text-primary mb-2">100%</div>
-            <div className="text-text-secondary">Client Satisfaction</div>
+          <div className="text-center p-6 bg-white rounded-xl border border-neutral-200 shadow-md">
+            <div className="text-3xl font-bold text-cyan-600 mb-2">100%</div>
+            <div className="text-neutral-600">Client Satisfaction</div>
           </div>
-          <div className="text-center p-6 bg-surface rounded-xl">
-            <div className="text-3xl font-bold text-primary mb-2">4.9★</div>
-            <div className="text-text-secondary">Average Rating</div>
+          <div className="text-center p-6 bg-white rounded-xl border border-neutral-200 shadow-md">
+            <div className="text-3xl font-bold text-cyan-600 mb-2">4.9★</div>
+            <div className="text-neutral-600">Average Rating</div>
           </div>
-          <div className="text-center p-6 bg-surface rounded-xl">
-            <div className="text-3xl font-bold text-primary mb-2">24h</div>
-            <div className="text-text-secondary">Average Booking Time</div>
+          <div className="text-center p-6 bg-white rounded-xl border border-neutral-200 shadow-md">
+            <div className="text-3xl font-bold text-cyan-600 mb-2">24h</div>
+            <div className="text-neutral-600">Average Booking Time</div>
           </div>
         </div>
       </div>

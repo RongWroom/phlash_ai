@@ -7,8 +7,8 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
   const [inputMessage, setInputMessage] = useState('');
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
-  
-  const { messages, isLoading, isStreaming, sendMessage, addWelcomeMessage } = useAIChat();
+
+  const { messages, isLoading, sendMessage, addWelcomeMessage } = useAIChat();
 
   useEffect(() => {
     if (isOpen && messages.length === 0) {
@@ -36,15 +36,15 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
 
     const message = inputMessage.trim();
     setInputMessage('');
-    
+
     // Check if this looks like a photography request
-    const isPhotographyRequest = message.toLowerCase().includes('photographer') || 
+    const isPhotographyRequest = message.toLowerCase().includes('photographer') ||
                                 message.toLowerCase().includes('photo') ||
                                 message.toLowerCase().includes('shoot') ||
                                 message.toLowerCase().includes('session');
-    
+
     await sendMessage(message, true); // Use streaming for better UX
-    
+
     // If it's a photography request, offer to find photographers
     if (isPhotographyRequest && onPhotographyRequest) {
       setTimeout(() => {
@@ -72,7 +72,7 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
               <Icon name="Bot" size={24} color="white" />
             </div>
             <div>
-              <h3 className="text-lg font-semibold">Phlash AI Concierge</h3>
+              <h3 className="text-lg font-semibold">Phlash AI</h3>
               <p className="text-white/80 text-sm">Your photography expert</p>
             </div>
           </div>
@@ -151,7 +151,7 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
               <Icon name="Send" size={18} color="white" />
             </button>
           </form>
-          
+
           <div className="flex items-center justify-center mt-3 text-xs text-text-tertiary">
             <Icon name="Shield" size={12} className="mr-1" />
             <span>Secure • AI-powered • Human photographers available 24/7</span>

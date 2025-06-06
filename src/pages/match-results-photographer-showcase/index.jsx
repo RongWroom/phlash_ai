@@ -11,8 +11,8 @@ import RefineSearchModal from './components/RefineSearchModal';
 
 const MatchResults = () => {
   const location = useLocation();
-  const { searchPrompt, requirements } = location.state || {};
-  
+  const { searchPrompt } = location.state || {};
+
   const [selectedPhotographer, setSelectedPhotographer] = useState(null);
   const [lightboxImages, setLightboxImages] = useState([]);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
@@ -22,7 +22,7 @@ const MatchResults = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [searchSummary, setSummary] = useState('');
   const [error, setError] = useState(null);
-  
+
   const [filters, setFilters] = useState({
     availability: 'all',
     location: 'all',
@@ -33,43 +33,43 @@ const MatchResults = () => {
 
   // Fetch photographer matches using AI
   useEffect(() => {
+    const fetchPhotographerMatches = async () => {
+      setIsLoading(true);
+      setError(null);
+
+      try {
+        const result = await generatePhotographerMatches(searchPrompt);
+
+        // Enhance photographers with additional data
+        const enhancedPhotographers = result.matches.map((photographer, index) => ({
+          ...photographer,
+          id: photographer.id || index + 1,
+          distance: `${(Math.random() * 5 + 0.5).toFixed(1)} miles`,
+          verified: true,
+          insured: true,
+          recentBookings: Math.floor(Math.random() * 30 + 10),
+          heroImage: generatePhotographerImage(photographer.name, index),
+          portfolio: generatePortfolioImages(photographer.name, index)
+        }));
+
+        setPhotographers(enhancedPhotographers);
+        setFilteredPhotographers(enhancedPhotographers);
+        setSummary(result.searchSummary);
+      } catch (error) {
+        console.error('Error fetching photographer matches:', error);
+        setError('Unable to fetch photographer matches. Please try again.');
+        // Fallback to some default photographers if needed
+        setPhotographers([]);
+        setFilteredPhotographers([]);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
     if (searchPrompt) {
       fetchPhotographerMatches();
     }
   }, [searchPrompt]);
-
-  const fetchPhotographerMatches = async () => {
-    setIsLoading(true);
-    setError(null);
-    
-    try {
-      const result = await generatePhotographerMatches(searchPrompt);
-      
-      // Enhance photographers with additional data
-      const enhancedPhotographers = result.matches.map((photographer, index) => ({
-        ...photographer,
-        id: photographer.id || index + 1,
-        distance: `${(Math.random() * 5 + 0.5).toFixed(1)} miles`,
-        verified: true,
-        insured: true,
-        recentBookings: Math.floor(Math.random() * 30 + 10),
-        heroImage: generatePhotographerImage(photographer.name, index),
-        portfolio: generatePortfolioImages(photographer.name, index)
-      }));
-      
-      setPhotographers(enhancedPhotographers);
-      setFilteredPhotographers(enhancedPhotographers);
-      setSummary(result.searchSummary);
-    } catch (error) {
-      console.error('Error fetching photographer matches:', error);
-      setError('Unable to fetch photographer matches. Please try again.');
-      // Fallback to some default photographers if needed
-      setPhotographers([]);
-      setFilteredPhotographers([]);
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   // Helper function to generate photographer images
   const generatePhotographerImage = (name, index) => {
@@ -134,7 +134,7 @@ const MatchResults = () => {
 
     if (filters.style !== 'all') {
       filtered = filtered.filter(photographer => {
-        return photographer.specializations?.some(spec => 
+        return photographer.specializations?.some(spec =>
           spec.toLowerCase().includes(filters.style.toLowerCase())
         );
       });
@@ -217,7 +217,7 @@ const MatchResults = () => {
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
             <div className="flex-1">
               <div className="flex items-center space-x-3 mb-4">
-                <Link 
+                <Link
                   to="/"
                   className="flex items-center space-x-2 text-text-secondary hover:text-primary transition-colors duration-200 group"
                 >
@@ -225,22 +225,22 @@ const MatchResults = () => {
                   <span className="font-medium">Back to Search</span>
                 </Link>
               </div>
-              
+
               <h1 className="text-3xl lg:text-4xl font-headline font-bold text-primary mb-3">
                 Your Curated Photographer Matches
               </h1>
-              
+
               <div className="bg-primary/5 border border-primary/20 rounded-lg p-4 mb-4">
                 <p className="text-primary font-medium mb-2">Your Vision:</p>
                 <p className="text-text-secondary italic">"{searchPrompt}"</p>
               </div>
-              
+
               {searchSummary && (
                 <p className="text-lg text-text-secondary mb-4">
                   {searchSummary}
                 </p>
               )}
-              
+
               <div className="flex flex-wrap items-center gap-4 text-sm text-text-tertiary">
                 <div className="flex items-center space-x-2 bg-white rounded-full px-3 py-1 border border-surface-200">
                   <Icon name="Sparkles" size={16} className="text-accent" />
@@ -256,7 +256,7 @@ const MatchResults = () => {
                 </div>
               </div>
             </div>
-            
+
             <div className="flex flex-col sm:flex-row gap-3">
               <button
                 onClick={handleRefineSearch}
@@ -265,7 +265,7 @@ const MatchResults = () => {
                 <Icon name="Settings" size={18} />
                 <span>Refine Search</span>
               </button>
-              
+
               <Link
                 to="/how-it-works-ai-process-transparency"
                 className="btn-primary flex items-center justify-center space-x-2"
@@ -283,7 +283,7 @@ const MatchResults = () => {
         <div className="flex flex-col lg:flex-row gap-8">
           {/* Filter Panel */}
           <div className="lg:w-80 flex-shrink-0">
-            <FilterPanel 
+            <FilterPanel
               filters={filters}
               onFilterChange={handleFilterChange}
               resultCount={filteredPhotographers.length}
@@ -303,7 +303,7 @@ const MatchResults = () => {
                   <span className="text-sm text-accent font-medium">AI Matched</span>
                 </div>
               </div>
-              
+
               <div className="flex items-center space-x-3">
                 <label className="text-sm text-text-secondary">Sort by:</label>
                 <select
@@ -360,7 +360,7 @@ const MatchResults = () => {
                   Phlash AI Guarantee
                 </h3>
               </div>
-              
+
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="flex items-start space-x-3">
                   <Icon name="CheckCircle" size={20} className="text-success-600 mt-0.5" />
@@ -369,7 +369,7 @@ const MatchResults = () => {
                     <p className="text-sm text-text-secondary">Every photographer is matched using advanced AI and verified for quality</p>
                   </div>
                 </div>
-                
+
                 <div className="flex items-start space-x-3">
                   <Icon name="CreditCard" size={20} className="text-success-600 mt-0.5" />
                   <div>
@@ -377,7 +377,7 @@ const MatchResults = () => {
                     <p className="text-sm text-text-secondary">Payment protection and satisfaction guarantee included</p>
                   </div>
                 </div>
-                
+
                 <div className="flex items-start space-x-3">
                   <Icon name="MessageCircle" size={20} className="text-success-600 mt-0.5" />
                   <div>
