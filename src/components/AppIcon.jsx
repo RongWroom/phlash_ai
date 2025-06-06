@@ -8,12 +8,12 @@ function Icon({
     color = "currentColor",
     className = "",
     strokeWidth = 2,
-    ...props
+    ...rest // Changed from ...props to ...rest
 }) {
     const IconComponent = LucideIcons[name];
 
     if (!IconComponent) {
-        return <HelpCircle size={size} color="gray" strokeWidth={strokeWidth} className={className} {...props} />;
+        return <HelpCircle size={size} color="gray" strokeWidth={strokeWidth} className={className} {...rest} />;
     }
 
     return <IconComponent
@@ -21,7 +21,7 @@ function Icon({
         color={color}
         strokeWidth={strokeWidth}
         className={className}
-        {...props}
+        {...rest} // Spread 'rest' instead of 'props'
     />;
 }
 export default Icon;

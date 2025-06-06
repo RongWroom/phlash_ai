@@ -1,0 +1,39 @@
+# Product Requirements Document: Phlash AI Conversational Agent Improvements
+
+## 1. Overview
+This document outlines requirements to improve the stability, user experience, and intelligence of the Phlash AI conversational agent.
+
+## 2. Key Features / Requirements
+
+### 2.1. Dynamic Budget Calculation
+- **Goal:** Enable the AI to provide and adjust budget estimates dynamically based on user-provided variables.
+- **Details:**
+    - Identify key cost factors (e.g., number of people, duration, location, specific service details).
+    - Implement logic for the AI to recalculate budget estimates when these factors are introduced or changed by the user.
+    - The AI must clearly communicate any budget adjustments to the user and seek confirmation.
+    - Example Scenario: If an initial estimate is given and the user then specifies "10 people", the AI should re-evaluate and present an updated estimate.
+
+### 2.2. Resolve AI Freezing Incidents
+- **Goal:** Eliminate instances where the conversational AI freezes or becomes unresponsive.
+- **Details:**
+    - Investigate root causes of freezing (e.g., unhandled errors, infinite loops, API issues, resource limits).
+    - Implement fixes to ensure stable and continuous conversation flow.
+    - Requires backend debugging and log analysis.
+
+### 2.3. Correct Markdown Rendering
+- **Goal:** Ensure all AI-generated responses with markdown are rendered correctly as formatted text.
+- **Details:**
+    - Identify why raw markdown (e.g., asterisks, backticks) is sometimes displayed.
+    - Fix the response processing or front-end rendering pipeline to correctly parse and display markdown.
+
+### 2.4. Refined Budget Confirmation Flow
+- **Goal:** Improve the AI's conversational logic to handle budget discussions more intelligently after scope changes.
+- **Details:**
+    - When a user provides information that significantly alters the project scope (especially cost-affecting factors), the AI must not proceed with outdated budget assumptions.
+    - The AI should explicitly re-address the budget, confirm if previous estimates are still valid, or provide new ones before seeking overall project confirmation.
+
+## 3. Success Metrics
+- Reduction in user reports of AI freezing.
+- Accurate rendering of markdown in 100% of AI responses.
+- AI correctly adjusts and communicates budget changes based on new information in user testing.
+- Improved user satisfaction with the AI's ability to handle scope changes during conversation.

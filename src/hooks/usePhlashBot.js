@@ -7,7 +7,7 @@ const CONVERSATION_STAGES = {
   ACKNOWLEDGED_WELCOME: 'ACKNOWLEDGED_WELCOME',
   ASKING_TYPE: 'ASKING_TYPE',
   ASKING_LOCATION: 'ASKING_LOCATION',
-  ASKING_TIMEFRAME: 'ASKING_TIMEFRAME',
+  ASKING_DATE: 'ASKING_DATE',
   ASKING_STYLE: 'ASKING_STYLE',
   ASKING_SUBJECT: 'ASKING_SUBJECT',
   ASKING_USAGE: 'ASKING_USAGE',
@@ -23,7 +23,7 @@ const CONVERSATION_STAGES = {
 const initialCollectedData = {
   type: '',
   location: '',
-  timeframe: '',
+  date: '',
   style: '',
   subject: '',
   usage: '',
@@ -85,12 +85,12 @@ export const usePhlashBot = (onPhotographyRequestComplete) => {
 
       case CONVERSATION_STAGES.ASKING_LOCATION:
         updatedData.location = userResponseText;
-        nextStage = CONVERSATION_STAGES.ASKING_TIMEFRAME;
-        botResponse = "Do you have a target date or timeframe in mind for when you need the photographer, or when the project needs to be completed?";
+        nextStage = CONVERSATION_STAGES.ASKING_DATE;
+        botResponse = "What date are you looking to hire a photographer for?";
         break;
 
-      case CONVERSATION_STAGES.ASKING_TIMEFRAME:
-        updatedData.timeframe = userResponseText;
+      case CONVERSATION_STAGES.ASKING_DATE:
+        updatedData.date = userResponseText;
         nextStage = CONVERSATION_STAGES.ASKING_STYLE;
         botResponse = "What kind of overall aesthetic or mood are you hoping for? Think about words like bright and airy, dark and moody, vibrant, minimalist, natural, dramatic, candid, or traditional. Any examples you can give would be really helpful!";
         break;
@@ -140,7 +140,7 @@ export const usePhlashBot = (onPhotographyRequestComplete) => {
       case CONVERSATION_STAGES.ASKING_LOGISTICS:
         updatedData.logistics = userResponseText;
         nextStage = CONVERSATION_STAGES.CONFIRMING;
-        botResponse = `Just to make sure I've got everything right, you're looking for a ${updatedData.type || '[not specified]'} photographer in ${updatedData.location || '[not specified]'} around ${updatedData.timeframe || '[not specified]'}.\nThe aesthetic is ${updatedData.style || '[not specified]'} for ${updatedData.subject || '[not specified]'}, to be used for ${updatedData.usage || '[not specified]'}.\nDeliverables: ${updatedData.deliverables || '[not specified]'}.\nBudget: ${updatedData.budget || '[not specified]'}.\nOther details: ${updatedData.logistics || '[not specified]'}.\n\nDoes that sound accurate, or would you like to add anything else?`;
+        botResponse = `Just to make sure I've got everything right, you're looking for a ${updatedData.type || '[not specified]'} photographer in ${updatedData.location || '[not specified]'} for the date ${updatedData.date || '[not specified]'}.\nThe aesthetic is ${updatedData.style || '[not specified]'} for ${updatedData.subject || '[not specified]'}, to be used for ${updatedData.usage || '[not specified]'}.\nDeliverables: ${updatedData.deliverables || '[not specified]'}.\nBudget: ${updatedData.budget || '[not specified]'}.\nOther details: ${updatedData.logistics || '[not specified]'}.\n\nDoes that sound accurate, or would you like to add anything else?`;
         break;
 
       case CONVERSATION_STAGES.CONFIRMING:

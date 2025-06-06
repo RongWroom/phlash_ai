@@ -1,35 +1,61 @@
 // src/components/ui/AIChat.jsx
 import React, { useState, useRef, useEffect } from 'react';
 import Icon from '../AppIcon';
-import { useOpenAIChatConcierge } from '../../hooks/useOpenAIChatConcierge';
+import useOpenAIChatConcierge from '../../hooks/useOpenAIChatConcierge';
 
 const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
   console.log('[AIChat] Component rendering. isOpen:', isOpen);
   const [inputMessage, setInputMessage] = useState('');
-  const [isInitialized, setIsInitialized] = useState(false);
+  const [connectionError, setConnectionError] = useState(false);
   const messagesEndRef = useRef(null);
+  const hasInitializedRef = useRef(false);
   const inputRef = useRef(null);
 
   const { 
     messages, 
     isLoading, 
+    error,
     processUserResponse, 
     initializeConversation, 
+    initializationError, // Added
   } = useOpenAIChatConcierge(onPhotographyRequest);
 
   // Initialize conversation when the chat opens
   useEffect(() => {
-    if (isOpen && !isInitialized) {
+    if (isOpen && !hasInitializedRef.current) {
       console.log('[AIChat] Initializing conversation');
-      setIsInitialized(true);
-      initializeConversation();
+      hasInitializedRef.current = true;
+      if (typeof initializeConversation === 'function') {
+        setTimeout(() => {
+          initializeConversation()
+            .catch(err => {
+              console.error('Error calling initializeConversation:', err);
+            });
+        }, 0);
+      } else {
+        console.error('[AIChat] initializeConversation is not a function. Hook might have failed.');
+        setConnectionError(true); // Indicate an error state
+      }
     }
-  }, [isOpen, isInitialized, initializeConversation]);
+  }, [isOpen, initializeConversation]);
+  
+  // Update connection error state when error changes
+  useEffect(() => {
+    // If there's a general error from the hook, and no specific initialization error is active,
+    // then set the generic connectionError state.
+    if (error && !initializationError) {
+      setConnectionError(true);
+    } else if (!error) {
+      // Clear generic connection error if general error is cleared and no init error
+      setConnectionError(false);
+    }
+    // If initializationError is set, it takes precedence for UI display.
+  }, [error, initializationError]);
 
   // Reset initialization state when chat is closed
   useEffect(() => {
     if (!isOpen) {
-      setIsInitialized(false);
+      hasInitializedRef.current = false;
     }
   }, [isOpen]);
 
@@ -90,7 +116,19 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
         </div>
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-4">
+        <div className="flex-1 overflow-y-auto p-4" ref={messagesEndRef}>
+          {/* Empty State */}
+          {messages.length === 0 && !isLoading && !connectionError && (
+            <div className="flex flex-col items-center justify-center h-full text-center py-8">
+              <div className="bg-blue-50 rounded-full p-4 mb-4">
+                <Icon name="Camera" size={28} className="text-blue-500" />
+              </div>
+              <h3 className="text-lg font-medium text-gray-800 mb-1">AI Photography Assistant</h3>
+              <p className="text-sm text-gray-600 max-w-xs">
+                I can help you find the perfect photographer based on your event type, style preferences, and budget.
+              </p>
+            </div>
+          )}
           {messages?.map((message) => (
             <div
               key={message.id}
@@ -113,18 +151,16 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
                     <span className="text-xs text-neutral-500">AI is typing...</span>
                   </div>
                 )}
-                {message.role === 'assistant' && message.text.includes('•') ? (
+                {message.role === 'assistant' && message.content && message.content.includes('•') ? (
                   <ul className="list-disc pl-5 space-y-1">
-                    {message.text.split('\n').map((line, idx) =>
-                      line.trim().startsWith('•') ? (
-                        <li key={idx}>{line.replace(/^•\s*/, '')}</li>
-                      ) : line.trim() !== '' ? (
-                        <li key={idx} className="list-none pl-0">{line}</li>
-                      ) : null
-                    )}
+                    {message.content.split('\n').map((line, idx) => (
+                      <li key={idx}>
+                        {line.trim().startsWith('•') ? line.replace(/^•\s*/, '') : line}
+                      </li>
+                    ))}
                   </ul>
                 ) : (
-                  <p className="whitespace-pre-wrap">{message.text}</p>
+                  <p className="whitespace-pre-wrap">{message.content}</p>
                 )}
               </div>
             </div>
@@ -150,6 +186,27 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
               {isLoading && (
                 <div className="absolute right-3 top-3">
                   <div className="w-5 h-5 border-2 border-cyan-500/30 border-t-cyan-500 rounded-full animate-spin"></div>
+                </div>
+              )}
+              {(initializationError || connectionError) && (
+                <div className="flex flex-col items-center justify-center p-4 my-4 bg-red-50 rounded-lg border border-red-200">
+                  <Icon name="WifiOff" size={24} className="text-red-500 mb-2" />
+                  <h3 className="font-medium text-red-800">{initializationError ? 'Initialization Failed' : 'Connection Error'}</h3>
+                  <p className="text-center text-sm text-red-600 mt-1">
+                    {initializationError || 'Unable to connect to AI services. Please make sure the backend server is running at http://localhost:3001'}
+                  </p>
+                  <button 
+                    onClick={() => {
+                      // No need to setConnectionError(false) here, as errors are now managed by the hook more directly
+                      // and useEffect for [error, initializationError] will handle it.
+                      hasInitializedRef.current = false; // Allow re-initialization attempt
+                      initializeConversation();
+                    }}
+                    className="mt-3 px-4 py-2 bg-primary text-white rounded-md text-sm flex items-center gap-1 hover:bg-primary-600 transition-colors"
+                  >
+                    <Icon name="RefreshCw" size={14} />
+                    Try Again
+                  </button>
                 </div>
               )}
             </div>

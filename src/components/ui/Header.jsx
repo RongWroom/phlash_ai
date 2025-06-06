@@ -1,5 +1,5 @@
 // src/components/ui/Header.jsx
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import Icon from 'components/AppIcon';
 import AIChat from './AIChat';
@@ -13,11 +13,11 @@ const Header = () => {
     { name: 'How It Works', href: '/how-it-works-ai-process-transparency' },
   ];
 
-  const handlePhotographyRequest = (message) => {
+  const handlePhotographyRequest = useCallback((message) => {
     setShowAIChat(false);
     // You could navigate to the search with the message
     // navigate('/', { state: { searchPrompt: message } });
-  };
+  }, [setShowAIChat]); // Include setShowAIChat as a dependency since we use it inside
 
   return (
     <>
