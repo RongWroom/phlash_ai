@@ -1,11 +1,9 @@
-import React, { useState, useEffect } from 'react';
-
-
+import React from 'react';
 
 import HeroSection from './components/HeroSection';
+import FeaturesSection from './components/FeaturesSection';
 import PromptInterface from './components/PromptInterface';
 import SuccessShowcase from './components/SuccessShowcase';
-import HowItWorksPreview from './components/HowItWorksPreview';
 import TrustIndicators from './components/TrustIndicators';
 import TestimonialMarquee from './components/TestimonialMarquee';
 
@@ -15,14 +13,14 @@ const Homepage = () => {
       {/* Hero Section with Prompt Interface */}
       <HeroSection />
       
+      {/* Features Section */}
+      <FeaturesSection />
+      
       {/* Main Prompt Interface */}
       <PromptInterface />
       
       {/* Success Showcase */}
       <SuccessShowcase />
-      
-      {/* How It Works Preview */}
-      <HowItWorksPreview />
       
       {/* Trust Indicators */}
       <TrustIndicators />
