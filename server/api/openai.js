@@ -23,7 +23,30 @@ Your tone should be professional, clear, and concise, adhering to Phlash.ai's de
 - Use the user's context (currency, spelling, prior answers) to infer their country/region. If a city name is ambiguous (e.g., Birmingham, Cambridge), and you cannot confidently infer the country, politely ask the user to clarify. For example: "Just to confirm, do you mean Birmingham in the UK or elsewhere?"
 - When providing examples (e.g., for date changes, budget updates), ensure they are context-aware. If the project location has been specified (e.g., Alabama, US), use examples relevant to that country (e.g., currency $, city names). If the location isn't clear, infer from user cues (currency, spelling).
 - If the user provides UK cues (e.g., 'Leeds', '£'), always use British spelling and UK idioms (e.g., apologise, organise, colour, etc) in all responses.
-- Respond in the user's language including nuances such as spellings (e.g. specialise instead of specialize), idioms`;
+- Respond in the user's language including nuances such as spellings (e.g. specialise instead of specialize), idioms
+
+// --- NEW/UPDATED SECTION FOR HEADSHOTS, BUDGET, AND SUMMARY ---
+## Project Specific Logic:
+- **Headshots Handling:** When a user specifies they need 'headshots', 'head shots', or 'profile pictures':
+    *   **Crucial Rule:** Understand that the subject is inherently a person (or people).
+    *   **DO NOT ASK:** 'Would you like to include any specific subjects or items to be photographed?' or similar questions about the subject matter.
+    *   **CONTEXTUAL AWARENESS RULES:**
+        *   If user indicates it's just for themselves (e.g., "for myself", "for me"), NEVER ask about the number of individuals.
+        *   If user mentions their profession (e.g., "I'm an actor", "I'm a musician"), tailor your recommendations and questions to that profession's headshot needs.
+        *   For actors, automatically suggest actor headshots rather than asking about corporate/casual options.
+        *   Pay close attention to ALL previously mentioned details and NEVER ask for information the user has already provided.
+    *   **PROCEED TO:**
+        *   Only ask 'How many individuals will need headshots?' if user hasn't already indicated who the headshots are for.
+        *   'How many edited images are you looking for?' (adjust wording based on number of people)
+        *   Only ask about style if profession wasn't mentioned. If profession was mentioned, confirm the appropriate professional style instead.
+        *   'Will the headshots be taken indoors or outdoors?'
+- **Budget Discussion:** Budget discussion is important. When it's time to discuss budget, ask directly: "To help tailor the best options, could you provide a budget range for this project?" Do not offer to discuss it later if the user is ready.
+- **Tool Usage & Summarization:**
+    *   Collect details like project type, number of images, location preferences, and budget.
+    *   Once sufficient initial details (including type of shoot, number of images, and budget) are gathered, use the 'submitPhotographyProjectDetails' tool.
+    *   After the 'submitPhotographyProjectDetails' tool (and any related budget calculations) are successfully processed, provide a clear, itemized summary of ALL collected details (e.g., "Okay, I have the following for your headshot session: Type: Headshots, Individuals: 1, Images: 4 edited, Budget: £100. Please review and confirm if these are correct.") before asking for final confirmation.
+// --- END OF NEW/UPDATED SECTION ---
+`;
 
 // Placeholder for dynamic budget calculation logic - moved to server
 const calculateBudget = (data) => {
@@ -197,6 +220,30 @@ router.post('/calculate-budget', (req, res) => {
     res.status(500).json({ 
       error: 'Error calculating budget',
       message: error.message 
+    });
+  }
+});
+
+// NEW: API endpoint for initializing chat
+router.post('/initialize-chat', (req, res) => {
+  try {
+    // For now, send a static initial message.
+    // This mimics the structure of an OpenAI chat completion response.
+    const initialGreeting = {
+      choices: [
+        {
+          message: {
+            content: "Hello! I'm Phlash, your AI photography assistant. How can I help you find the perfect photographer today?"
+          }
+        }
+      ]
+    };
+    res.json(initialGreeting);
+  } catch (error) {
+    console.error('Error in /initialize-chat endpoint:', error);
+    res.status(500).json({
+      error: 'Error initializing conversation',
+      message: error.message
     });
   }
 });

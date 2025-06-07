@@ -11,7 +11,7 @@ const TestimonialSection = () => {
       name: "Sarah Mitchell",
       role: "Marketing Director",
       company: "TechStart London",
-      avatar: "https://images.unsplash.com/photo-1494790108755-2616b612b786?w=150&h=150&fit=crop&crop=face",
+      avatar: "https://images.pexels.com/photos/774909/pexels-photo-774909.jpeg?auto=compress&cs=tinysrgb&w=1200",
       rating: 5,
       content: `The AI matching was incredibly accurate. I described needing "modern, approachable headshots for a tech company" and got matched with Emma who understood exactly what I needed. The whole process felt effortless, and the results exceeded my expectations. No more scrolling through endless portfolios!`,
       highlight: "AI matching was incredibly accurate"

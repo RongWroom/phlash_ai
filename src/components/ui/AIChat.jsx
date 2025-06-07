@@ -1,55 +1,57 @@
 // src/components/ui/AIChat.jsx
 import React, { useState, useRef, useEffect } from 'react';
-import Icon from '../AppIcon';
+import Icon from '../AppIcon'; // Assuming AppIcon is correctly pathed
 import useOpenAIChatConcierge from '../../hooks/useOpenAIChatConcierge';
+import { motion } from 'framer-motion'; // For animations
 
 const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
   console.log('[AIChat] Component rendering. isOpen:', isOpen);
   const [inputMessage, setInputMessage] = useState('');
-  const [connectionError, setConnectionError] = useState(false);
+  const [connectionError, setConnectionError] = useState(false); // General connection error
   const messagesEndRef = useRef(null);
+  const chatContainerRef = useRef(null); // For scrolling messages
   const hasInitializedRef = useRef(false);
   const inputRef = useRef(null);
 
-  const { 
-    messages, 
-    isLoading, 
-    error,
-    processUserResponse, 
-    initializeConversation, 
-    initializationError, // Added
+  const {
+    messages,
+    isLoading,
+    error, // General error from the hook
+    processUserResponse,
+    initializeConversation,
+    initializationError, // Specific error during initialization
+    suggestionBubbles,     // Added
+    handleSuggestionClick, // Added
+    isThinking,            // Added to show thinking indicator
   } = useOpenAIChatConcierge(onPhotographyRequest);
 
-  // Initialize conversation when the chat opens
+  // Initialize conversation when the chat opens for the first time
   useEffect(() => {
     if (isOpen && !hasInitializedRef.current) {
       console.log('[AIChat] Initializing conversation');
-      hasInitializedRef.current = true;
+      hasInitializedRef.current = true; // Set to true immediately
       if (typeof initializeConversation === 'function') {
-        setTimeout(() => {
-          initializeConversation()
-            .catch(err => {
-              console.error('Error calling initializeConversation:', err);
-            });
-        }, 0);
+        // Run async initialization without awaiting here to prevent blocking UI
+        initializeConversation().catch(err => {
+          console.error('Error during async initializeConversation:', err);
+          // Error state is handled by initializationError from the hook
+        });
       } else {
         console.error('[AIChat] initializeConversation is not a function. Hook might have failed.');
-        setConnectionError(true); // Indicate an error state
+        // This case should ideally be covered by initializationError from the hook
       }
     }
   }, [isOpen, initializeConversation]);
-  
-  // Update connection error state when error changes
+
+  // Update general connection error state based on hook's error or initializationError
   useEffect(() => {
-    // If there's a general error from the hook, and no specific initialization error is active,
-    // then set the generic connectionError state.
-    if (error && !initializationError) {
-      setConnectionError(true);
-    } else if (!error) {
-      // Clear generic connection error if general error is cleared and no init error
-      setConnectionError(false);
+    if (initializationError) {
+      setConnectionError(true); // Prioritize initialization error for display
+    } else if (error) {
+      setConnectionError(true); // Show general connection error if no init error
+    } else {
+      setConnectionError(false); // Clear connection error if no errors from hook
     }
-    // If initializationError is set, it takes precedence for UI display.
   }, [error, initializationError]);
 
   // Reset initialization state when chat is closed
@@ -59,10 +61,12 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
     }
   }, [isOpen]);
 
+  // Scroll to bottom when messages change
   useEffect(() => {
     scrollToBottom();
-  }, [messages]);
+  }, [messages, isLoading, isThinking]); // Also scroll when loading/thinking starts/stops
 
+  // Focus input when chat opens
   useEffect(() => {
     if (isOpen && inputRef.current) {
       inputRef.current.focus();
@@ -70,7 +74,9 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
   }, [isOpen]);
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (chatContainerRef.current) {
+      chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -79,9 +85,17 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
 
     const userMessageText = inputMessage.trim();
     setInputMessage('');
-
-    // The new hook handles the entire conversation flow including when to call onPhotographyRequest
     await processUserResponse(userMessageText);
+    setTimeout(scrollToBottom, 0); // Ensure scroll after state updates
+  };
+
+  const handleBubbleClick = async (suggestionText) => {
+    if (isLoading) return;
+    await handleSuggestionClick(suggestionText);
+    setTimeout(scrollToBottom, 0); // Ensure scroll after state updates
+     if (inputRef.current) {
+      inputRef.current.focus(); // Re-focus input after bubble click
+    }
   };
 
   const handleKeyPress = (e) => {
@@ -93,139 +107,177 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
 
   if (!isOpen) return null;
 
+  // Determine what error message to show
+  const displayError = initializationError || (connectionError && error);
+  const errorMessageContent = initializationError || (error || 'Unable to connect to AI services. Please check your connection and try again.');
+  const errorTitle = initializationError ? 'Initialization Failed' : 'Connection Error';
+
   return (
-    <div className="fixed inset-0 bg-neutral-900/10 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-neutral-50 rounded-2xl shadow-lg w-full max-w-2xl h-[80vh] flex flex-col overflow-hidden">
+    <motion.div
+      className="fixed inset-0 bg-neutral-900/20 backdrop-blur-sm z-[1000] flex items-center justify-center p-4"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.2 }}
+    >
+      <motion.div
+        className="bg-neutral-50 rounded-2xl shadow-xl w-full max-w-lg h-[85vh] md:h-[80vh] flex flex-col overflow-hidden border border-neutral-200/70"
+        initial={{ scale: 0.9, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        exit={{ scale: 0.9, opacity: 0 }}
+        transition={{ duration: 0.2, delay: 0.1 }}
+      >
         {/* Header */}
-        <div className="bg-neutral-100 text-neutral-900 p-6 flex items-center justify-between border-b border-neutral-200">
+        <div className="bg-neutral-100 text-neutral-900 p-4 sm:p-5 flex items-center justify-between border-b border-neutral-200/80 shrink-0">
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 bg-cyan-100 rounded-full flex items-center justify-center">
-              <Icon name="Bot" size={24} className="text-cyan-700" />
+            <div className="w-9 h-9 sm:w-10 sm:h-10 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-full flex items-center justify-center shadow-sm">
+              <Icon name="Sparkles" size={20} className="text-white" />
             </div>
             <div>
-              <h3 className="text-lg font-semibold">Phlash AI</h3>
-              <p className="text-neutral-600 text-sm">Your photography expert</p>
+              <h3 className="text-base sm:text-lg font-semibold">Phlash AI Concierge</h3>
+              <p className="text-neutral-600 text-xs sm:text-sm">Your personal photography guide</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 hover:bg-neutral-200 rounded-full flex items-center justify-center transition-colors duration-200"
+            title="Close chat"
+            className="w-8 h-8 hover:bg-neutral-200/70 rounded-full flex items-center justify-center transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-1 focus:ring-offset-neutral-100"
           >
-            <Icon name="X" size={20} className="text-neutral-600 hover:text-neutral-900" />
+            <Icon name="X" size={18} className="text-neutral-500 hover:text-neutral-800" />
           </button>
         </div>
 
-        {/* Messages */}
-        <div className="flex-1 overflow-y-auto p-4" ref={messagesEndRef}>
-          {/* Empty State */}
-          {messages.length === 0 && !isLoading && !connectionError && (
-            <div className="flex flex-col items-center justify-center h-full text-center py-8">
-              <div className="bg-blue-50 rounded-full p-4 mb-4">
-                <Icon name="Camera" size={28} className="text-blue-500" />
-              </div>
-              <h3 className="text-lg font-medium text-gray-800 mb-1">AI Photography Assistant</h3>
-              <p className="text-sm text-gray-600 max-w-xs">
-                I can help you find the perfect photographer based on your event type, style preferences, and budget.
-              </p>
-            </div>
-          )}
-          {messages?.map((message) => (
-            <div
+        {/* Messages Area */}
+        <div ref={chatContainerRef} className="flex-1 overflow-y-auto p-4 space-y-4 scroll-smooth">
+          {messages.map((message) => (
+            <motion.div
               key={message.id}
               className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
             >
               <div
-                className={`max-w-[80%] rounded-2xl px-4 py-3 ${
-                  message.role === 'user' ? 'bg-cyan-600 text-white'
+                className={`max-w-[85%] sm:max-w-[80%] rounded-xl px-3.5 py-2.5 shadow-sm text-sm sm:text-base leading-relaxed ${
+                  message.role === 'user'
+                    ? 'bg-cyan-600 text-white rounded-br-none'
                     : message.isError
-                    ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-white text-neutral-900'
+                    ? 'bg-red-100 text-red-700 border border-red-200 rounded-bl-none'
+                    : 'bg-white text-neutral-800 border border-neutral-200/80 rounded-bl-none'
                 }`}
               >
-                {message.isStreaming && (
-                  <div className="flex items-center space-x-2 mb-2">
-                    <div className="flex space-x-1">
-                      <div className="w-2 h-2 bg-cyan-600/60 rounded-full animate-bounce [animation-delay:-0.3s]"></div>
-                      <div className="w-2 h-2 bg-cyan-600/60 rounded-full animate-bounce [animation-delay:-0.15s]"></div>
-                      <div className="w-2 h-2 bg-cyan-600/60 rounded-full animate-bounce"></div>
-                    </div>
-                    <span className="text-xs text-neutral-500">AI is typing...</span>
-                  </div>
-                )}
-                {message.role === 'assistant' && message.content && message.content.includes('•') ? (
-                  <ul className="list-disc pl-5 space-y-1">
-                    {message.content.split('\n').map((line, idx) => (
-                      <li key={idx}>
-                        {line.trim().startsWith('•') ? line.replace(/^•\s*/, '') : line}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="whitespace-pre-wrap">{message.content}</p>
-                )}
+                <p className="whitespace-pre-wrap">{message.content}</p>
               </div>
-            </div>
+            </motion.div>
           ))}
-          <div ref={messagesEndRef} />
+          {isThinking && (
+             <motion.div
+              className="flex justify-start"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+            >
+              <div className="max-w-[85%] sm:max-w-[80%] rounded-xl px-3.5 py-2.5 shadow-sm bg-white text-neutral-800 border border-neutral-200/80 rounded-bl-none">
+                <div className="flex items-center space-x-2">
+                  <div className="flex space-x-1">
+                    <motion.div className="w-1.5 h-1.5 bg-neutral-400 rounded-full" animate={{ y: [0, -2, 0] }} transition={{ duration: 0.6, repeat: Infinity, delay: 0 }} />
+                    <motion.div className="w-1.5 h-1.5 bg-neutral-400 rounded-full" animate={{ y: [0, -2, 0] }} transition={{ duration: 0.6, repeat: Infinity, delay: 0.1 }} />
+                    <motion.div className="w-1.5 h-1.5 bg-neutral-400 rounded-full" animate={{ y: [0, -2, 0] }} transition={{ duration: 0.6, repeat: Infinity, delay: 0.2 }} />
+                  </div>
+                  <span className="text-xs text-neutral-500">Phlash is thinking...</span>
+                </div>
+              </div>
+            </motion.div>
+          )}
+          <div ref={messagesEndRef} /> {/* For auto-scrolling */}
         </div>
 
-        {/* Input */}
-        <div className="border-t border-neutral-200 p-6">
-          <form onSubmit={handleSubmit} className="flex space-x-3">
-            <div className="flex-1 relative">
-              <textarea
-                ref={inputRef}
-                value={inputMessage}
-                onChange={(e) => setInputMessage(e.target.value)}
-                onKeyPress={handleKeyPress}
-                placeholder="Ask me about photographers, pricing, availability..."
-                className="w-full resize-none rounded-xl border border-neutral-300 px-4 py-3 pr-12 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 text-sm text-neutral-900"
-                rows={1}
-                style={{ minHeight: '44px', maxHeight: '120px' }}
-                disabled={isLoading}
-              />
-              {isLoading && (
-                <div className="absolute right-3 top-3">
-                  <div className="w-5 h-5 border-2 border-cyan-500/30 border-t-cyan-500 rounded-full animate-spin"></div>
-                </div>
-              )}
-              {(initializationError || connectionError) && (
-                <div className="flex flex-col items-center justify-center p-4 my-4 bg-red-50 rounded-lg border border-red-200">
-                  <Icon name="WifiOff" size={24} className="text-red-500 mb-2" />
-                  <h3 className="font-medium text-red-800">{initializationError ? 'Initialization Failed' : 'Connection Error'}</h3>
-                  <p className="text-center text-sm text-red-600 mt-1">
-                    {initializationError || 'Unable to connect to AI services. Please make sure the backend server is running at http://localhost:3001'}
-                  </p>
-                  <button 
-                    onClick={() => {
-                      // No need to setConnectionError(false) here, as errors are now managed by the hook more directly
-                      // and useEffect for [error, initializationError] will handle it.
-                      hasInitializedRef.current = false; // Allow re-initialization attempt
-                      initializeConversation();
-                    }}
-                    className="mt-3 px-4 py-2 bg-primary text-white rounded-md text-sm flex items-center gap-1 hover:bg-primary-600 transition-colors"
-                  >
-                    <Icon name="RefreshCw" size={14} />
-                    Try Again
-                  </button>
-                </div>
+        {/* Error Display Area */}
+        {displayError && (
+          <div className="p-4 border-t border-neutral-200/80">
+            <div className="flex flex-col items-center justify-center p-3 bg-red-50 rounded-lg border border-red-200/70 text-center">
+              <Icon name="AlertTriangle" size={20} className="text-red-500 mb-1.5" />
+              <h3 className="font-medium text-red-700 text-sm">{errorTitle}</h3>
+              <p className="text-xs text-red-600 mt-0.5">{String(errorMessageContent)}</p>
+              {initializationError && ( // Only show retry for initialization errors
+                <button
+                  onClick={() => {
+                    hasInitializedRef.current = false; // Allow re-initialization attempt
+                    if (typeof initializeConversation === 'function') {
+                       initializeConversation().catch(err => console.error('Error on retry init:', err));
+                    }
+                  }}
+                  className="mt-2 px-3 py-1.5 bg-red-600 text-white rounded-md text-xs hover:bg-red-700 transition-colors focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-1 focus:ring-offset-red-50"
+                >
+                  Try Again
+                </button>
               )}
             </div>
-            <button
-              type="submit"
-              disabled={!inputMessage.trim() || isLoading}
-              className="w-11 h-11 bg-cyan-600 hover:bg-cyan-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl flex items-center justify-center transition-all duration-200"
-            >
-              <Icon name="Send" size={18} color="white" />
-            </button>
-          </form>
-
-          <div className="flex items-center justify-center mt-3 text-xs text-neutral-400">
-            <Icon name="Shield" size={12} className="mr-1 text-neutral-400" />
-            <span>Secure • AI-powered • Human photographers available 24/7</span>
           </div>
+        )}
+
+        {/* Suggestion Bubbles Area */}
+        {suggestionBubbles && suggestionBubbles.length > 0 && !displayError && (
+          <div className="px-4 pt-3 pb-1 border-t border-neutral-200/80">
+            <div className="flex flex-wrap gap-2 justify-start">
+              {suggestionBubbles.map((suggestion, index) => (
+                <motion.button
+                  key={index}
+                  onClick={() => handleBubbleClick(suggestion)}
+                  className="text-xs sm:text-sm px-3 py-1.5 bg-cyan-50 hover:bg-cyan-100 border border-cyan-200/70 hover:border-cyan-300 rounded-full transition-all duration-200 ease-in-out text-cyan-700 hover:text-cyan-800 focus:outline-none focus:ring-1 focus:ring-cyan-500 shadow-xs hover:shadow-sm"
+                  whileHover={{ y: -1 }}
+                  whileTap={{ scale: 0.97 }}
+                  initial={{ opacity: 0, y: 5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2, delay: index * 0.05 }}
+                  disabled={isLoading}
+                >
+                  {suggestion}
+                </motion.button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Input Area */}
+        <div className={`border-t border-neutral-200/80 p-4 ${displayError ? 'opacity-50 pointer-events-none' : ''}`}>
+          <form onSubmit={handleSubmit} className="flex items-end space-x-2 sm:space-x-3">
+            <textarea
+              ref={inputRef}
+              value={inputMessage}
+              onChange={(e) => {
+                setInputMessage(e.target.value);
+                // Auto-resize textarea
+                e.target.style.height = 'auto';
+                e.target.style.height = `${e.target.scrollHeight}px`;
+              }}
+              onKeyPress={handleKeyPress}
+              placeholder={isLoading ? "Phlash is thinking..." : "Type your message..."}
+              className="flex-1 resize-none rounded-xl border border-neutral-300/80 px-3.5 py-2.5 pr-10 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 text-sm sm:text-base text-neutral-900 placeholder-neutral-400 transition-shadow duration-150 shadow-sm focus:shadow-md"
+              rows={1}
+              style={{ minHeight: '46px', maxHeight: '120px' }} // Adjusted minHeight for better padding
+              disabled={isLoading || displayError}
+            />
+            <motion.button
+              type="submit"
+              title="Send message"
+              className={`p-2.5 rounded-xl text-white transition-all duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-neutral-50
+                ${(inputMessage.trim() && !isLoading && !displayError)
+                  ? 'bg-cyan-600 hover:bg-cyan-700 shadow-md hover:shadow-lg'
+                  : 'bg-neutral-300 cursor-not-allowed'
+                }
+                ${(isLoading || displayError) ? 'opacity-70 cursor-wait' : ''}
+              `}
+              disabled={!inputMessage.trim() || isLoading || displayError}
+              whileHover={ (inputMessage.trim() && !isLoading && !displayError) ? { scale: 1.05 } : {}}
+              whileTap={ (inputMessage.trim() && !isLoading && !displayError) ? { scale: 0.95 } : {}}
+            >
+              <Icon name="Send" size={20} />
+            </motion.button>
+          </form>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 };
 

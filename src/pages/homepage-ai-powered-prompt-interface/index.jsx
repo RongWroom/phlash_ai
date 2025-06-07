@@ -25,7 +25,11 @@ const Homepage = () => {
     console.log("Homepage received photography request:", data);
     // Add logic to handle the photography request data
     // For example, navigate to a results page, store the data, etc.
-    setIsChatOpen(false); // Close chat after request
+    
+    // Add a delay before closing the chat to ensure all state updates complete
+    setTimeout(() => {
+      setIsChatOpen(false); // Close chat after request with a delay
+    }, 1500); // 1.5 second delay to allow message rendering to complete
   }, []); // Add dependencies if this callback uses props/state from Homepage
 
   return (
