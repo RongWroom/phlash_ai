@@ -79,162 +79,129 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     }
   }, [addMessage, collectedData, onPhotographyRequest]);
 
-  // Process user's response and get AI response
-  const processUserResponse = useCallback(async (userMessage) => {
-    if (!userMessage || !userMessage.trim()) {
-      return;
+  // Fetch AI response from backend
+  const fetchAIResponse = useCallback(async (userMessage) => {
+    const response = await apiClient.post('/api/openai/chat-completion', {
+      messages: [
+        {
+          role: 'user',
+          content: userMessage,
+        },
+      ],
+    });
+    return response.data.choices[0].message.content;
+  }, []);
+
+  // Submit collected data as a photography request
+  const submitPhotographyRequest = useCallback(() => {
+    if (onPhotographyRequest) {
+      onPhotographyRequest(collectedData);
+      // Add a closing statement to the chat
+      addMessage('assistant', "Your photography project request has been successfully submitted. A Phlash! agent will review your details and reach out to you shortly with further information and to assist you with booking your headshots session. If you have any other questions or need assistance in the meantime, feel free to ask.");
     }
+    setAwaitingConfirmation(false);
+  }, [collectedData, onPhotographyRequest, addMessage]);
 
-    addMessage('user', userMessage.trim());
-    setSuggestionBubbles([]); // Clear any existing suggestions when user sends a new message
-
-    if (awaitingConfirmation) {
-      const affirmativeResponses = ['yes', 'yeah', 'yep', 'correct', 'confirm', 'ok', 'okay', 'sounds good', 'looks good', 'proceed', 'i confirm', "i'm okay"];
-      const negativeResponses = ['no', 'nope', 'wrong', 'change', 'need to change', 'adjust', 'cancel'];
-      const lowerUserMessage = userMessage.toLowerCase().trim();
-
-      if (affirmativeResponses.some(res => lowerUserMessage.startsWith(res))) {
-        await handleConfirmation(true);
-        return;
-      } else if (negativeResponses.some(res => lowerUserMessage.startsWith(res))) {
-        await handleConfirmation(false);
-        return;
-      }
-    }
+  // Process user response through conversation flow
+  const processUserResponse = useCallback(async (userResponseText) => {
+    if (isLoading || !userResponseText.trim()) return;
 
     setIsLoading(true);
-    setIsThinking(true);
+    setIsThinking(true); // Show thinking animation
     setError(null);
 
     try {
-      const conversationHistoryForAPI = messages.map(({ role, content }) => ({
-        role,
-        content,
-      }));
+      // Add user message to conversation
+      addMessage('user', userResponseText);
 
-      conversationHistoryForAPI.push({
-        role: 'user',
-        content: userMessage,
-      });
+      // If awaiting confirmation, handle the user's response to the confirmation prompt
+      if (awaitingConfirmation) {
+        if (userResponseText.toLowerCase().includes('yes') || userResponseText.toLowerCase().includes('proceed')) {
+          submitPhotographyRequest();
+        } else if (userResponseText.toLowerCase().includes('no')) {
+          addMessage('assistant', "I understand you don't wish to proceed with the current budget. Let's discuss further to adjust the budget or other details to better suit your needs. What are your thoughts on the budget range?");
+          setAwaitingConfirmation(false);
+        } else {
+          addMessage('assistant', "I'm not sure if you meant to confirm or decline. Could you please clarify with a 'yes' or 'no' response regarding the budget range?");
+        }
+        setIsLoading(false);
+        setIsThinking(false);
+        return;
+      }
 
-      const minDelay = 1000;
-      const maxDelay = 2000;
-      const delay = Math.floor(Math.random() * (maxDelay - minDelay + 1)) + minDelay;
-      await new Promise(resolve => setTimeout(resolve, delay));
+      // Check for budget information in the response
+      const budgetMatch = userResponseText.match(/£\s*(\d+)(?:\s*-\s*£?\s*(\d+))?/i) ||
+        userResponseText.match(/(\d+)\s*(?:pounds|GBP)/i);
 
-      const response = await apiClient.post('/api/openai/chat-completion', {
-        messages: conversationHistoryForAPI,
-      });
-
-      const responseMessage = response.data.choices[0].message;
-
-      if (responseMessage.tool_calls && responseMessage.tool_calls.length > 0) {
-        const aiMsg = addMessage('assistant', responseMessage.content || '');
-        // Generate suggestions based on AI response (even if there are tool calls)
-        if (aiMsg && aiMsg.content) {
-          const aiMessageContent = aiMsg.content.toLowerCase();
-          let newSuggestions = [];
-          if (aiMessageContent.includes("what type of headshots")) {
-            newSuggestions = ["Actor Headshots", "Corporate Headshots", "Musician Headshots", "Model Portfolio"];
-          } else if (aiMessageContent.includes("what is your budget")) {
-            newSuggestions = ["Under £200", "£200 - £500", "£500 - £1000", "Over £1000"];
-          } else if (aiMessageContent.includes("confirm these details")) {
-            newSuggestions = ["Yes, confirm", "No, make changes"];
-          }
-          setSuggestionBubbles(newSuggestions);
+      // If user explicitly mentions a budget, capture it
+      if (budgetMatch) {
+        const lowRange = budgetMatch[1];
+        const highRange = budgetMatch[2] || parseInt(lowRange) + 50;
+        const budgetText = `£${lowRange}${budgetMatch[2] ? `-£${highRange}` : ''}`;
+        setCollectedData((prev) => ({ ...prev, budget: budgetText }));
+        setIsBudgetSet(true);
+        addMessage('assistant', `Thank you for providing your budget of ${budgetText}. I've noted this down. Let's proceed with the next steps.`);
+      }
+      // Detect if we have enough information about project type before discussing budget
+      else if (!isBudgetSet &&
+        (userResponseText.toLowerCase().includes('wedding') ||
+          userResponseText.toLowerCase().includes('corporate') ||
+          userResponseText.toLowerCase().includes('headshots') ||
+          userResponseText.toLowerCase().includes('portrait') ||
+          userResponseText.toLowerCase().includes('event'))) {
+        // Now we have enough context about the project type to suggest a budget
+        let budgetSuggestion = '£120-£156'; // Default for general photography
+        if (userResponseText.toLowerCase().includes('wedding')) {
+          budgetSuggestion = '£1500-£2500'; // Higher range for weddings
+        } else if (userResponseText.toLowerCase().includes('corporate') || userResponseText.toLowerCase().includes('headshots')) {
+          budgetSuggestion = '£60-£100 per team member'; // Moderate range for corporate/headshots
+        } else if (userResponseText.toLowerCase().includes('event')) {
+          budgetSuggestion = '£400-£800'; // Mid-range for event photography
         }
 
-        const toolCallOutputs = [];
-        for (const toolCall of responseMessage.tool_calls) {
-          const toolCallId = toolCall.id;
-          const functionName = toolCall.function.name;
-          const functionArgs = JSON.parse(toolCall.function.arguments);
-          let toolResult = null;
+        // Save the project type to collected data
+        let projectType = '';
+        if (userResponseText.toLowerCase().includes('wedding')) projectType = 'wedding';
+        else if (userResponseText.toLowerCase().includes('corporate')) projectType = 'corporate headshots';
+        else if (userResponseText.toLowerCase().includes('headshots')) projectType = 'headshots';
+        else if (userResponseText.toLowerCase().includes('portrait')) projectType = 'portrait';
+        else if (userResponseText.toLowerCase().includes('event')) projectType = 'event';
 
-          if (functionName === 'submitPhotographyProjectDetails') {
-            setCollectedData(functionArgs);
-            setAwaitingConfirmation(true);
-            const budgetResponse = await apiClient.post('/api/openai/calculate-budget', {
-              data: { collectedData: functionArgs },
-            });
-            toolResult = budgetResponse.data;
-            setIsBudgetSet(true);
-          } else if (functionName === 'recalculateBudget') {
-            const budgetResponse = await apiClient.post('/api/openai/calculate-budget', {
-              data: { collectedData: collectedData },
-            });
-            toolResult = budgetResponse.data;
-            setCollectedData(prevData => ({ ...prevData, ...functionArgs }));
-          } else if (functionName === 'requestConfirmation') {
-            setAwaitingConfirmation(true);
-            toolResult = { confirmed: false, message: 'Awaiting user confirmation' };
-          }
-
-          if (toolResult) {
-            toolCallOutputs.push({
-              role: 'tool',
-              tool_call_id: toolCallId,
-              content: JSON.stringify(toolResult),
-            });
-          }
+        if (projectType) {
+          setCollectedData((prev) => ({ ...prev, projectType }));
         }
 
-        if (toolCallOutputs.length > 0) {
-          const toolResponseForAPI = [
-            ...conversationHistoryForAPI,
-            { role: 'assistant', content: responseMessage.content, tool_calls: responseMessage.tool_calls },
-            ...toolCallOutputs,
-          ];
-          const finalResponse = await apiClient.post('/api/openai/chat-completion', {
-            messages: toolResponseForAPI,
-          });
-          const finalResponseMessage = finalResponse.data.choices[0].message;
-          const finalAiMsg = addMessage('assistant', finalResponseMessage.content || '');
-          // Generate suggestions based on final AI response
-          if (finalAiMsg && finalAiMsg.content) {
-            const aiMessageContent = finalAiMsg.content.toLowerCase();
-            let newSuggestions = [];
-            if (aiMessageContent.includes("what type of headshots")) {
-              newSuggestions = ["Actor Headshots", "Corporate Headshots", "Musician Headshots", "Model Portfolio"];
-            } else if (aiMessageContent.includes("what is your budget")) {
-              newSuggestions = ["Under £200", "£200 - £500", "£500 - £1000", "Over £1000"];
-            } else if (aiMessageContent.includes("confirm these details")) {
-              newSuggestions = ["Yes, confirm", "No, make changes"];
-            } else if (aiMessageContent.includes("anything else i can help")) {
-              newSuggestions = ["No, that's all thanks!", "Yes, one more thing..."];
-            }
-            setSuggestionBubbles(newSuggestions);
-          }
-        }
+        addMessage('assistant', `Based on the details provided, the estimated budget for your ${projectType || 'photography'} is between ${budgetSuggestion}. Would you like to proceed with this budget range, or do you have a different budget in mind?`);
+        setAwaitingConfirmation(true);
+      }
+      // If we don't have enough info yet
+      else if (messages.length <= 2) { // First or second message exchange
+        // Initial greeting or follow-up question to gather more information
+        const aiResponse = await fetchAIResponse(
+          "The user has just started the conversation and hasn't provided specific photography requirements yet. Ask them about their photography needs in a friendly, conversational way. DO NOT discuss budget yet."
+        );
+        addMessage('assistant', aiResponse || "Tell me more about what type of photography service you're looking for, and I'll help find the perfect photographer for your needs.");
       } else {
-        const simpleAiMsg = addMessage('assistant', responseMessage.content || '');
-        // Generate suggestions based on simple AI response
-        if (simpleAiMsg && simpleAiMsg.content) {
-          const aiMessageContent = simpleAiMsg.content.toLowerCase();
-          let newSuggestions = [];
-          if (aiMessageContent.includes("what type of headshots")) {
-            newSuggestions = ["Actor Headshots", "Corporate Headshots", "Musician Headshots", "Model Portfolio"];
-          } else if (aiMessageContent.includes("what is your budget")) {
-            newSuggestions = ["Under £200", "£200 - £500", "£500 - £1000", "Over £1000"];
-          } else if (aiMessageContent.includes("confirm these details")) {
-            newSuggestions = ["Yes, confirm", "No, make changes"];
-          } else if (aiMessageContent.includes("anything else i can help")) {
-            newSuggestions = ["No, that's all thanks!", "Yes, one more thing..."];
-          }
-          setSuggestionBubbles(newSuggestions);
+        // Default AI response logic if no specific handling is needed
+        const aiResponse = await fetchAIResponse(userResponseText);
+        if (aiResponse) {
+          addMessage('assistant', aiResponse);
         }
       }
     } catch (err) {
       console.error('Error processing user response:', err);
-      const errorMessage = err.response?.data?.error || err.message || 'Failed to get response from AI.';
-      setError(errorMessage);
-      addMessage('assistant', `Sorry, I encountered an error: ${errorMessage}`);
-      setSuggestionBubbles([]); // Clear suggestions on error
+      setError('Failed to process your message. Please try again.');
+      addMessage('assistant', "I'm sorry, I encountered an issue. Could you please repeat your last message?");
     } finally {
       setIsLoading(false);
-      setIsThinking(false);
+      setIsThinking(false); // Hide thinking animation
     }
-  }, [messages, addMessage, collectedData, awaitingConfirmation, handleConfirmation]);
+  }, [isLoading, awaitingConfirmation, isBudgetSet, addMessage, fetchAIResponse, submitPhotographyRequest, messages.length]);
+
+  // This function might be used in the future but is not currently used
+  // const setSuggestion = useCallback((suggestions) => {
+  //   setSuggestionBubbles(suggestions);
+  // }, []);
 
   // Handle suggestion bubble click
   const handleSuggestionClick = useCallback(async (suggestionText) => {
@@ -266,7 +233,6 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     }
   }, [addMessage, messages.length]);
 
-
   return {
     messages,
     isLoading,
@@ -280,6 +246,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     resetConversation,
     initializeConversation: initializeConversationIfNeeded, // Expose the wrapped version
     initializationError, // Added
+    submitPhotographyRequest // Added
   };
 };
 

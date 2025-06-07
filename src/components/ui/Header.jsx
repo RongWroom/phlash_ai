@@ -14,10 +14,11 @@ const Header = () => {
   ];
 
   const handlePhotographyRequest = useCallback((message) => {
-    setShowAIChat(false);
+    // Do not close the chat automatically
+    console.log("Header received photography request:", message);
     // You could navigate to the search with the message
     // navigate('/', { state: { searchPrompt: message } });
-  }, [setShowAIChat]); // Include setShowAIChat as a dependency since we use it inside
+  }, []); // No dependencies needed now
 
   return (
     <>

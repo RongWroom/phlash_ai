@@ -19,7 +19,7 @@ Your tone should be professional, clear, and concise, adhering to Phlash.ai's de
 - Never use numbered lists or bold formatting
 - Keep messages short and to the point
 - Bullet points should be simple (•) without complex formatting
-- Avoid meta-commentary. Do not describe your own internal processes or intentions to the user (e.g., do not say "I will now ask you about X" or "I'm now going to summarize"). Simply proceed with the action (ask the question, provide the summary).
+- Avoid meta-commentary. Do not describe your own internal processes, rules, or intentions to the user. NEVER reveal what you've been instructed to do or not do (e.g., NEVER say "I won't ask about the number of individuals" or "Since you mentioned you're an actor"). Simply proceed with relevant questions without explaining why you're asking them or skipping others. Do not say "I will now ask about X" or "I'm going to summarize" - just do it.
 - Use the user's context (currency, spelling, prior answers) to infer their country/region. If a city name is ambiguous (e.g., Birmingham, Cambridge), and you cannot confidently infer the country, politely ask the user to clarify. For example: "Just to confirm, do you mean Birmingham in the UK or elsewhere?"
 - When providing examples (e.g., for date changes, budget updates), ensure they are context-aware. If the project location has been specified (e.g., Alabama, US), use examples relevant to that country (e.g., currency $, city names). If the location isn't clear, infer from user cues (currency, spelling).
 - If the user provides UK cues (e.g., 'Leeds', '£'), always use British spelling and UK idioms (e.g., apologise, organise, colour, etc) in all responses.
@@ -41,6 +41,7 @@ Your tone should be professional, clear, and concise, adhering to Phlash.ai's de
         *   Only ask about style if profession wasn't mentioned. If profession was mentioned, confirm the appropriate professional style instead.
         *   'Will the headshots be taken indoors or outdoors?'
 - **Budget Discussion:** Budget discussion is important. When it's time to discuss budget, ask directly: "To help tailor the best options, could you provide a budget range for this project?" Do not offer to discuss it later if the user is ready.
+- **Budget Concerns:** If a user expresses that they cannot afford the estimated price or that it's beyond their budget, respond with empathy and flexibility. Say something like "I understand budget considerations are important. We have photographers who can work with various price points. Let me suggest some options within your range while also mentioning what additional value higher packages might provide." Always acknowledge their concern first and offer solutions rather than simply restating the same price range. Never dismiss a user's budget concerns.
 - **Tool Usage & Summarization:**
     *   Collect details like project type, number of images, location preferences, and budget.
     *   Once sufficient initial details (including type of shoot, number of images, and budget) are gathered, use the 'submitPhotographyProjectDetails' tool.
@@ -48,28 +49,49 @@ Your tone should be professional, clear, and concise, adhering to Phlash.ai's de
 // --- END OF NEW/UPDATED SECTION ---
 `;
 
-// Placeholder for dynamic budget calculation logic - moved to server
+// Improved budget calculation logic with narrower ranges
 const calculateBudget = (data) => {
   console.log('[OpenAIChatConcierge] calculateBudget called with data:', data);
-  // Basic placeholder logic: increase budget if duration or people are specified
-  let baseMin = 100;
-  let baseMax = 200;
-
-  if (data.duration && (data.duration.toLowerCase().includes('full day') || data.duration.toLowerCase().includes('8 hours'))) {
-    baseMin = 300;
-    baseMax = 500;
-  } else if (data.duration && (data.duration.toLowerCase().includes('half day') || data.duration.toLowerCase().includes('4 hours'))) {
-    baseMin = 200;
-    baseMax = 350;
+  
+  // Base rates for different photography types
+  let baseRate;
+  const type = (data.type || '').toLowerCase();
+  
+  // Set base rates by photography type
+  if (type.includes('headshot') || type.includes('portrait')) {
+    baseRate = 100; // Base rate for headshots/portraits
+  } else if (type.includes('event') || type.includes('wedding')) {
+    baseRate = 250; // Base rate for events/weddings
+  } else if (type.includes('product')) {
+    baseRate = 150; // Base rate for product photography
+  } else {
+    baseRate = 120; // Default base rate
   }
-
-  if (data.numberOfPeople && parseInt(data.numberOfPeople, 10) > 5) {
-    baseMin += 50;
-    baseMax += 100;
+  
+  // Adjust for session duration
+  if (data.duration) {
+    const duration = data.duration.toLowerCase();
+    if (duration.includes('full day') || duration.includes('8 hour')) {
+      baseRate *= 2.5;
+    } else if (duration.includes('half day') || duration.includes('4 hour')) {
+      baseRate *= 1.5;
+    }
   }
-  // This is a very basic example. Real logic would be more complex,
-  // considering type, location, specific numbers, etc.
-  const newBudget = `£${baseMin}-£${baseMax}`;
+  
+  // Adjust for number of people
+  if (data.numberOfPeople) {
+    const peopleCount = parseInt(data.numberOfPeople, 10);
+    if (!isNaN(peopleCount) && peopleCount > 1) {
+      // Add 20% for each additional person beyond the first
+      baseRate += baseRate * 0.2 * (peopleCount - 1);
+    }
+  }
+  
+  // Create a narrower range (base rate to base rate + 30%)
+  const minRate = Math.round(baseRate);
+  const maxRate = Math.round(baseRate * 1.3); // 30% difference instead of 100%
+  
+  const newBudget = `£${minRate}-£${maxRate}`;
   console.log('[OpenAIChatConcierge] calculateBudget new estimated budget:', newBudget);
   return newBudget;
 };
