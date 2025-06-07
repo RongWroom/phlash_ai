@@ -79,12 +79,12 @@ const HowItWorks = () => {
                 </div>
                 <span className="text-primary font-semibold text-lg">How Phlash AI Works</span>
               </div>
-              
+
               <h1 className="text-4xl lg:text-5xl xl:text-6xl font-headline font-bold text-text-primary mb-6 leading-tight">
                 AI That Understands
                 <span className="text-gradient block">Your Creative Vision</span>
               </h1>
-              
+
               <p className="text-xl text-text-secondary mb-8 leading-relaxed">
                 Discover how our intelligent matching system transforms simple descriptions into perfect photographer partnerships. No more endless browsing – just describe what you need.
               </p>
@@ -108,7 +108,7 @@ const HowItWorks = () => {
 
               <div className="grid grid-cols-2 gap-6">
                 {features.map((feature, index) => (
-                  <div 
+                  <div
                     key={feature.title}
                     className={`flex items-center space-x-3 transform transition-all duration-700 ease-out ${
                       isVisible ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'
@@ -169,11 +169,11 @@ const HowItWorks = () => {
                       {step.id.toString().padStart(2, '0')}
                     </div>
                   </div>
-                  
+
                   <h3 className="text-xl font-headline font-bold text-text-primary mb-4">
                     {step.title}
                   </h3>
-                  
+
                   <p className="text-text-secondary mb-6 leading-relaxed">
                     {step.description}
                   </p>
@@ -192,12 +192,12 @@ const HowItWorks = () => {
                     <span className="text-sm font-medium text-primary">
                       Learn More
                     </span>
-                    <Icon 
-                      name="ArrowRight" 
-                      size={16} 
+                    <Icon
+                      name="ArrowRight"
+                      size={16}
                       className={`text-primary transform transition-transform duration-300 ${
                         activeStep === index ? 'translate-x-1' : ''
-                      }`} 
+                      }`}
                     />
                   </div>
                 </div>
@@ -265,6 +265,41 @@ const HowItWorks = () => {
               <div className="text-3xl font-bold text-accent mb-2">500+</div>
               <div className="text-primary-100">Vetted Photographers</div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Bottom CTA Banner */}
+      <section className="relative py-12 lg:py-16 bg-gradient-to-r from-neutral-900 to-neutral-800 overflow-hidden">
+        <div className="absolute inset-0 opacity-5">
+          <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiNmZmYiIGZpbGwtb3BhY2l0eT0iMC4wNSI+PHBhdGggZD0iTTM2IDM0VjIwYTQgNCAwIDEwLTggMHYxNGE0IDQgMCAxMDggMHptLTEyIDBhNCA0IDAgMTAtOCAwdjE0YTQgNCAwIDEwOCAweiIvPjwvZz48L2c+PC9zdmc+')]" />
+        </div>
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center">
+            <h3 className="text-2xl md:text-3xl font-headline font-bold text-white mb-4">
+              Ready to Transform Your Photography Experience?
+            </h3>
+            <p className="text-lg text-neutral-200 mb-8 max-w-3xl mx-auto">
+              Join thousands of clients who've found their perfect photographer through our AI-powered platform. No more endless searching—just perfect matches.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-4 justify-center">
+              <Link
+                to="/homepage-ai-powered-prompt-interface"
+                className="inline-flex items-center justify-center px-8 py-3 border border-transparent text-base font-medium rounded-lg text-white bg-accent hover:bg-accent-600 shadow-lg hover:shadow-xl transition-all duration-200 transform hover:-translate-y-0.5"
+              >
+                <Icon name="Sparkles" className="mr-2" size={18} />
+                Find My Photographer
+              </Link>
+              <Link
+                to="/pricing"
+                className="inline-flex items-center justify-center px-8 py-3 border-2 border-white/20 text-base font-medium rounded-lg text-white hover:bg-white/10 transition-colors duration-200"
+              >
+                View Pricing Plans
+              </Link>
+            </div>
+            <p className="mt-4 text-sm text-neutral-400">
+              No credit card required • Cancel anytime
+            </p>
           </div>
         </div>
       </section>

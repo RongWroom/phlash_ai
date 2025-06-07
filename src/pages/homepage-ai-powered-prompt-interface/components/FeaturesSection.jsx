@@ -72,11 +72,11 @@ const FeaturesSection = () => {
   const currentStepData = processSteps.find(step => step.id === activeStep);
 
   const cardVariants = {
-    inactive: { 
+    inactive: {
       backgroundColor: 'rgba(245, 245, 245, 0.8)', // neutral-100 with opacity
       borderColor: '#e5e5e5', // neutral-200
       scale: 1,
-      boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.05)' 
+      boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.05)'
     },
     active: {
       backgroundColor: 'rgba(207, 250, 254, 0.3)', // light cyan-50/cyan-100 mix with opacity
@@ -90,7 +90,7 @@ const FeaturesSection = () => {
     hidden: { opacity: 0, y: 20 },
     visible: { opacity: 1, y: 0, transition: { duration: 0.6 } }
   };
-  
+
   const detailedContentAnimation = {
     hidden: { opacity: 0, y: 10 },
     visible: { opacity: 1, y: 0, transition: { duration: 0.4, ease: "easeInOut" } },
@@ -100,7 +100,7 @@ const FeaturesSection = () => {
   return (
     <section className="py-20 md:py-28 bg-neutral-50 overflow-hidden">
       <div className="max-w-7xl mx-auto px-6 lg:px-8">
-        <motion.div 
+        <motion.div
           className="text-center mb-16 md:mb-20"
           variants={sectionAnimation}
           initial="hidden"
@@ -143,8 +143,8 @@ const FeaturesSection = () => {
 
         <AnimatePresence mode="wait">
           {currentStepData && (
-            <motion.div 
-              key={currentStepData.id} 
+            <motion.div
+              key={currentStepData.id}
               id="detailed-process"
               className="bg-white p-8 md:p-12 rounded-xl shadow-xl border border-neutral-200"
               variants={detailedContentAnimation}
@@ -171,10 +171,10 @@ const FeaturesSection = () => {
                   <p className="text-xs text-neutral-500 italic mb-3 px-4">{currentStepData.imagePlaceholder.example}</p>
                   <div className="mt-auto w-full">
                     <div className="h-2 bg-cyan-200 rounded-full w-full overflow-hidden">
-                      <motion.div 
+                      <motion.div
                         className="h-full bg-cyan-500"
                         initial={{ width: '0%' }}
-                        animate={{ width: '60%' }} // Example progress
+                        animate={{ width: '100%' }} // Example progress
                         transition={{ duration: 1, ease: 'easeInOut', delay: 0.5 }}
                       />
                     </div>
