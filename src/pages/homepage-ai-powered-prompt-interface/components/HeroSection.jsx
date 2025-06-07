@@ -43,7 +43,7 @@ const HeroSection = () => {
       {/* Decorative background elements */}
       <div className="absolute inset-0 overflow-hidden">
         <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-br from-neutral-50 to-neutral-100"></div>
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[120%] h-[200px] bg-gradient-to-r from-cyan-400/5 via-transparent to-rose-400/5 transform -rotate-6"></div>
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[120%] h-[200px] bg-gradient-to-r from-primary/5 via-transparent to-accent/5 transform -rotate-6"></div>
       </div>
 
       {/* Content */}
@@ -60,7 +60,7 @@ const HeroSection = () => {
             className="inline-flex items-center space-x-2 mb-8"
             variants={itemVariants}
           >
-            <span className="text-xs font-medium tracking-widest text-cyan-600 uppercase">AI-Powered Vision</span>
+            <span className="text-xs font-medium tracking-widest text-primary uppercase">AI-Powered Vision</span>
             <span className="w-1 h-1 rounded-full bg-neutral-300"></span>
             <span className="text-xs font-medium tracking-widest text-neutral-500 uppercase">Beta</span>
           </motion.div>
@@ -73,7 +73,7 @@ const HeroSection = () => {
             <span className="block">Your Vision</span>
             <span className="relative inline-block">
               <span className="relative z-10">Our Photographers</span>
-              <span className="absolute bottom-2 left-0 w-full h-3 bg-cyan-400/30 -z-0 transform -rotate-1"></span>
+              <span className="absolute bottom-2 left-0 w-full h-3 bg-primary/20 -z-0 transform -rotate-1"></span>
             </span>
           </motion.h1>
 
@@ -90,7 +90,7 @@ const HeroSection = () => {
             className="flex flex-col sm:flex-row items-center justify-center gap-4"
             variants={itemVariants}
           >
-            <button className="px-8 py-3.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-md font-medium transition-colors duration-200 flex items-center space-x-2">
+            <button className="px-8 py-3.5 bg-primary hover:bg-primary/90 text-white rounded-md font-medium transition-colors duration-200 flex items-center space-x-2">
               <span>Get Started</span>
               <Icon name="ArrowRight" size={16} className="mt-0.5" />
             </button>

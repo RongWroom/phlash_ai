@@ -57,10 +57,10 @@ const TestimonialSection = () => {
   }, [testimonials.length]);
 
   return (
-    <section className="py-16 lg:py-24 bg-gradient-to-br from-neutral-50 to-cyan-50">
+    <section className="py-16 lg:py-24 bg-gradient-to-br from-neutral-50 to-primary/5">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-16">
-          <h2 className="text-3xl lg:text-4xl font-headline font-bold text-neutral-900 mb-6">
+          <h2 className="text-3xl lg:text-4xl font-headline font-thin text-neutral-900 mb-6">
             What Our Clients Say About Our AI
           </h2>
           <p className="text-xl text-neutral-600 max-w-3xl mx-auto">
@@ -71,8 +71,8 @@ const TestimonialSection = () => {
         <div className="max-w-4xl mx-auto">
           {/* Main Testimonial */}
           <div className="bg-white rounded-xl shadow-xl border border-neutral-200 p-6 lg:p-8 mb-8 relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-cyan-500/10 to-rose-400/10 rounded-full transform translate-x-16 -translate-y-16"></div>
-            
+            <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-primary/10 to-accent/10 rounded-full transform translate-x-16 -translate-y-16"></div>
+
             <div className="relative">
               <div className="flex items-start space-x-6 mb-6">
                 <div className="relative flex-shrink-0">
@@ -81,11 +81,11 @@ const TestimonialSection = () => {
                     alt={testimonials[activeTestimonial].name}
                     className="w-16 h-16 rounded-full object-cover shadow-md"
                   />
-                  <div className="absolute -bottom-2 -right-2 w-8 h-8 bg-gradient-to-br from-cyan-600 to-rose-400 rounded-full flex items-center justify-center shadow-md">
+                  <div className="absolute -bottom-2 -right-2 w-8 h-8 bg-gradient-to-br from-primary to-accent rounded-full flex items-center justify-center shadow-md">
                     <Icon name="Quote" size={14} color="white" />
                   </div>
                 </div>
-                
+
                 <div className="flex-1">
                   <div className="flex items-center space-x-2 mb-2">
                     <h3 className="font-semibold text-neutral-900">
@@ -108,8 +108,8 @@ const TestimonialSection = () => {
               </blockquote>
 
               <div className="flex items-center space-x-2">
-                <div className="w-2 h-2 bg-rose-400 rounded-full"></div>
-                <span className="text-sm font-medium text-rose-500">
+                <div className="w-2 h-2 bg-accent rounded-full"></div>
+                <span className="text-sm font-medium text-accent">
                   {testimonials[activeTestimonial].highlight}
                 </span>
               </div>
@@ -124,7 +124,7 @@ const TestimonialSection = () => {
                 onClick={() => setActiveTestimonial(index)}
                 className={`p-4 rounded-lg text-left transition-all duration-300 transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-opacity-50 ${
                   activeTestimonial === index
-                    ? 'bg-white shadow-xl border-2 border-cyan-500 scale-105'
+                    ? 'bg-white shadow-xl border-2 border-primary scale-105'
                     : 'bg-white/70 hover:bg-white shadow-lg border border-neutral-200'
                 }`}
               >
@@ -159,7 +159,7 @@ const TestimonialSection = () => {
                 key={index}
                 onClick={() => setActiveTestimonial(index)}
                 className={`w-2.5 h-2.5 rounded-full transition-all duration-300 focus:outline-none ${
-                  activeTestimonial === index ? 'bg-cyan-500 w-6' : 'bg-neutral-300 hover:bg-neutral-400'
+                  activeTestimonial === index ? 'bg-[#1014a0] w-6' : 'bg-neutral-300 hover:bg-neutral-400'
                 }`}
               />
             ))}
@@ -169,19 +169,19 @@ const TestimonialSection = () => {
         {/* Trust Stats - Reusing similar styling from your design system */}
         <div className="mt-16 grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
           <div className="p-4">
-            <div className="text-4xl font-bold text-cyan-600 mb-2">98%</div>
+            <div className="text-4xl font-bold text-primary mb-2">98%</div>
             <div className="text-neutral-600">Match Satisfaction</div>
           </div>
           <div className="p-4">
-            <div className="text-4xl font-bold text-cyan-600 mb-2">4.9/5</div>
+            <div className="text-4xl font-bold text-primary mb-2">4.9/5</div>
             <div className="text-neutral-600">Average Rating</div>
           </div>
           <div className="p-4">
-            <div className="text-4xl font-bold text-cyan-600 mb-2">10k+</div>
+            <div className="text-4xl font-bold text-primary mb-2">10k+</div>
             <div className="text-neutral-600">Happy Clients</div>
           </div>
           <div className="p-4">
-            <div className="text-4xl font-bold text-cyan-600 mb-2">500+</div>
+            <div className="text-4xl font-bold text-primary mb-2">500+</div>
             <div className="text-neutral-600">Vetted Photographers</div>
           </div>
         </div>

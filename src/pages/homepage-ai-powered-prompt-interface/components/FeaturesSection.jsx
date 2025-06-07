@@ -79,10 +79,10 @@ const FeaturesSection = () => {
       boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.05)'
     },
     active: {
-      backgroundColor: 'rgba(207, 250, 254, 0.3)', // light cyan-50/cyan-100 mix with opacity
-      borderColor: '#0891b2', // cyan-600
+      backgroundColor: 'rgba(16, 20, 160, 0.05)', // primary with low opacity
+      borderColor: '#1014a0', // primary
       scale: 1.05,
-      boxShadow: '0 10px 15px -3px rgba(8, 145, 178, 0.1), 0 4px 6px -2px rgba(8, 145, 178, 0.05)'
+      boxShadow: '0 10px 15px -3px rgba(16, 20, 160, 0.1), 0 4px 6px -2px rgba(16, 20, 160, 0.05)'
     }
   };
 
@@ -113,7 +113,7 @@ const FeaturesSection = () => {
           <p className="mt-4 text-lg text-neutral-600 max-w-3xl mx-auto">
             Three simple steps powered by advanced AI to connect you with the perfect photographer
           </p>
-          <a href="#detailed-process" className="mt-6 inline-flex items-center text-cyan-600 hover:text-cyan-700 group">
+          <a href="#detailed-process" className="mt-6 inline-flex items-center text-primary hover:text-primary/80 group">
             See detailed process
             <Icon name="ArrowRight" size={16} className="ml-1.5 transition-transform duration-200 ease-in-out group-hover:translate-x-1" />
           </a>
@@ -131,11 +131,11 @@ const FeaturesSection = () => {
               layout
             >
               <div className="flex items-center mb-4">
-                <Icon name={step.icon} size={24} className={`${activeStep === step.id ? 'text-cyan-600' : 'text-neutral-500'} mr-3`} />
-                <span className={`text-xs font-semibold uppercase tracking-wider ${activeStep === step.id ? 'text-cyan-700' : 'text-neutral-600'}`}>{step.stepLabel}</span>
+                <Icon name={step.icon} size={24} className={`${activeStep === step.id ? 'text-primary' : 'text-neutral-500'} mr-3`} />
+                <span className={`text-xs font-semibold uppercase tracking-wider ${activeStep === step.id ? 'text-primary' : 'text-neutral-600'}`}>{step.stepLabel}</span>
               </div>
               <h3 className="text-xl font-light text-neutral-900 mb-1">{step.title}</h3>
-              <p className={`text-sm font-medium ${activeStep === step.id ? 'text-cyan-700' : 'text-neutral-500'} mb-3`}>{step.subtitle}</p>
+              <p className={`text-sm font-medium ${activeStep === step.id ? 'text-primary' : 'text-neutral-500'} mb-3`}>{step.subtitle}</p>
               <p className="text-neutral-600 text-sm leading-relaxed flex-grow">{step.description}</p>
             </motion.div>
           ))}
@@ -159,26 +159,26 @@ const FeaturesSection = () => {
                   <ul className="space-y-3">
                     {currentStepData.features.map((feature, idx) => (
                       <li key={idx} className="flex items-center">
-                        <Icon name={feature.icon} size={20} className="text-cyan-600 mr-3 flex-shrink-0" />
+                        <Icon name={feature.icon} size={20} className="text-primary mr-3 flex-shrink-0" />
                         <span className="text-neutral-700">{feature.text}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
                 <div className="bg-neutral-100 p-6 rounded-xl border border-neutral-200 aspect-[4/3] flex flex-col justify-center items-center text-center">
-                  <Icon name={currentStepData.icon} size={32} className="text-cyan-600 mb-4" />
+                  <Icon name={currentStepData.icon} size={32} className="text-primary mb-4" />
                   <p className="text-sm text-neutral-700 font-medium mb-2">{currentStepData.imagePlaceholder.title}</p>
                   <p className="text-xs text-neutral-500 italic mb-3 px-4">{currentStepData.imagePlaceholder.example}</p>
                   <div className="mt-auto w-full">
-                    <div className="h-2 bg-cyan-200 rounded-full w-full overflow-hidden">
+                    <div className="h-2 bg-primary/20 rounded-full w-full overflow-hidden">
                       <motion.div
-                        className="h-full bg-cyan-500"
+                        className="h-full bg-primary"
                         initial={{ width: '0%' }}
                         animate={{ width: '100%' }} // Example progress
                         transition={{ duration: 1, ease: 'easeInOut', delay: 0.5 }}
                       />
                     </div>
-                    <p className="text-xs text-cyan-700 mt-1.5">{currentStepData.imagePlaceholder.status}</p>
+                    <p className="text-xs text-primary mt-1.5">{currentStepData.imagePlaceholder.status}</p>
                   </div>
                 </div>
               </div>

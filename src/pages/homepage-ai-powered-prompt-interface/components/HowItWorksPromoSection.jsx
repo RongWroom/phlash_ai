@@ -33,19 +33,19 @@ const HowItWorksPromoSection = ({ onOpenChat }) => {
         <div className="grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
           <div className={`transform transition-all duration-1000 ease-out ${isVisible ? 'translate-y-0 opacity-100' : 'translate-y-8 opacity-0'}`}>
             <div className="flex items-center space-x-3 mb-6">
-              <div className="w-12 h-12 bg-gradient-to-br from-cyan-600 to-rose-400 rounded-xl flex items-center justify-center">
+              <div className="w-12 h-12 bg-gradient-to-br from-primary to-accent rounded-xl flex items-center justify-center">
                 <Icon name="Lightbulb" size={24} color="white" strokeWidth={2} />
               </div>
-              <span className="text-cyan-600 font-semibold text-lg">How Phlash AI Works</span>
+              <span className="text-primary font-semibold text-lg">How Phlash AI Works</span>
             </div>
 
             <h1 className="text-4xl lg:text-5xl xl:text-6xl font-headline font-bold text-neutral-900 mb-6">
               <span className="block leading-tight">AI That</span>
               <span className="block leading-tight">Understands</span>
-              <span className="block leading-tight bg-clip-text text-transparent bg-gradient-to-r from-cyan-600 to-rose-400">
+              <span className="block leading-tight bg-clip-text text-transparent bg-gradient-to-r from-primary to-accent">
                 Your Creative
               </span>
-              <span className="block leading-tight bg-clip-text text-transparent bg-gradient-to-r from-cyan-600 to-rose-400">
+              <span className="block leading-tight bg-clip-text text-transparent bg-gradient-to-r from-primary to-accent">
                 Vision
               </span>
             </h1>
@@ -71,8 +71,8 @@ const HowItWorksPromoSection = ({ onOpenChat }) => {
                   className={`flex items-center space-x-3 transform transition-all duration-700 ease-out ${isVisible ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'}`}
                   style={{ transitionDelay: `${(index + 1) * 200}ms` }}
                 >
-                  <div className="w-8 h-8 bg-cyan-100 rounded-lg flex items-center justify-center flex-shrink-0">
-                    <Icon name={feature.icon} size={16} className="text-cyan-600" />
+                  <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center flex-shrink-0">
+                    <Icon name={feature.icon} size={16} className="text-primary" />
                   </div>
                   <div>
                     <h3 className="font-semibold text-neutral-900 text-sm">{feature.title}</h3>
@@ -85,7 +85,7 @@ const HowItWorksPromoSection = ({ onOpenChat }) => {
 
           <div className={`transform transition-all duration-1000 ease-out delay-300 ${isVisible ? 'translate-y-0 opacity-100' : 'translate-y-8 opacity-0'}`}>
             <div className="relative">
-              <div className="absolute inset-0 bg-gradient-to-br from-cyan-500/20 to-rose-400/20 rounded-3xl transform rotate-3"></div>
+              <div className="absolute inset-0 bg-gradient-to-br from-primary/20 to-accent/20 rounded-3xl transform rotate-3"></div>
               <div className="relative bg-white rounded-3xl shadow-2xl p-8 transform -rotate-1 hover:rotate-0 transition-transform duration-500">
                 <ProcessDemo />
               </div>

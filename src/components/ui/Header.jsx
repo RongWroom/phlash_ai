@@ -30,7 +30,7 @@ const Header = () => {
                 <Icon name="Camera" size={20} color="white" />
               </div>
               <div>
-                <span className="text-xl lg:text-2xl font-headline font-bold text-cyan-600">Phlash!</span>
+                <span className="text-xl lg:text-2xl font-headline font-bold text-primary-600">Phlash!</span>
 
               </div>
             </Link>
