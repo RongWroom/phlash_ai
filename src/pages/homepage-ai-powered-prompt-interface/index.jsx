@@ -17,9 +17,9 @@ const Homepage = () => {
     setIsChatOpen(true);
   };
 
-  const handleCloseChat = () => {
+  const handleCloseChat = useCallback(() => {
     setIsChatOpen(false);
-  };
+  }, []);
 
   const handlePhotographyRequest = useCallback((data) => {
     console.log("Homepage received photography request:", data);

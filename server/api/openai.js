@@ -52,11 +52,11 @@ Your tone should be professional, clear, and concise, adhering to Phlash.ai's de
 // Improved budget calculation logic with narrower ranges
 const calculateBudget = (data) => {
   console.log('[OpenAIChatConcierge] calculateBudget called with data:', data);
-  
+
   // Base rates for different photography types
   let baseRate;
   const type = (data.type || '').toLowerCase();
-  
+
   // Set base rates by photography type
   if (type.includes('headshot') || type.includes('portrait')) {
     baseRate = 100; // Base rate for headshots/portraits
@@ -67,7 +67,7 @@ const calculateBudget = (data) => {
   } else {
     baseRate = 120; // Default base rate
   }
-  
+
   // Adjust for session duration
   if (data.duration) {
     const duration = data.duration.toLowerCase();
@@ -77,7 +77,7 @@ const calculateBudget = (data) => {
       baseRate *= 1.5;
     }
   }
-  
+
   // Adjust for number of people
   if (data.numberOfPeople) {
     const peopleCount = parseInt(data.numberOfPeople, 10);
@@ -86,11 +86,11 @@ const calculateBudget = (data) => {
       baseRate += baseRate * 0.2 * (peopleCount - 1);
     }
   }
-  
+
   // Create a narrower range (base rate to base rate + 30%)
   const minRate = Math.round(baseRate);
   const maxRate = Math.round(baseRate * 1.3); // 30% difference instead of 100%
-  
+
   const newBudget = `£${minRate}-£${maxRate}`;
   console.log('[OpenAIChatConcierge] calculateBudget new estimated budget:', newBudget);
   return newBudget;
@@ -109,7 +109,7 @@ const tools = [
           location: { type: "string", description: "Location for the photoshoot (e.g., London, UK)." },
           date: { type: "string", description: "Specific date for the photoshoot" },
           style: { type: "string", description: "Desired aesthetic or mood" },
-          subject: { type: "string", description: "Specific subject or items to be photographed" }, 
+          subject: { type: "string", description: "Specific subject or items to be photographed" },
           expectations: { type: "string", description: "Expectations (e.g., number of images, raw files)" },
           budget: { type: "string", description: "Budget range for the project (optional)" },
           logistics: { type: "string", description: "Other important details or logistical considerations (optional)" },
@@ -160,18 +160,102 @@ const tools = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "searchPhotographers",
+      description: "Search for photographers that match the user's requirements. Use this when you have gathered enough information about the user's photography needs (type, location, budget, style, date) to find suitable matches.",
+      parameters: {
+        type: "object",
+        properties: {
+          type: {
+            type: "string",
+            description: "Type of photography needed (weddings, portraits, headshots, events, commercial)"
+          },
+          location: {
+            type: "object",
+            description: "User's location coordinates for location-based matching",
+            properties: {
+              lat: { type: "number", description: "Latitude" },
+              lng: { type: "number", description: "Longitude" }
+            }
+          },
+          budget: {
+            type: "number",
+            description: "User's budget in their preferred currency"
+          },
+          style: {
+            type: "string",
+            description: "Preferred photography style (classic, modern, natural, elegant, etc.)"
+          },
+          date: {
+            type: "string",
+            description: "Desired date for the photoshoot (ISO format)"
+          },
+          availability: {
+            type: "string",
+            description: "Required availability (weekdays, weekends, specific days)"
+          },
+          specialRequirements: {
+            type: "array",
+            description: "Any special requirements or preferences",
+            items: { type: "string" }
+          }
+        },
+        required: ["type"]
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "getPhotographerDetails",
+      description: "Get detailed information about a specific photographer by their ID. Use this when you need more information about a photographer to present to the user.",
+      parameters: {
+        type: "object",
+        properties: {
+          photographerId: {
+            type: "string",
+            description: "The unique ID of the photographer"
+          }
+        },
+        required: ["photographerId"]
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "checkPhotographerAvailability",
+      description: "Check if a specific photographer is available on a given date. Use this before presenting availability information to the user.",
+      parameters: {
+        type: "object",
+        properties: {
+          photographerId: {
+            type: "string",
+            description: "The unique ID of the photographer"
+          },
+          date: {
+            type: "string",
+            description: "The date to check availability for (ISO format)"
+          }
+        },
+        required: ["photographerId", "date"]
+      },
+    },
+  },
 ];
 
 // API endpoint for chat completions
 router.post('/chat-completion', async (req, res) => {
   try {
     const { messages } = req.body;
-    
+
     // Input validation
     if (!messages || !Array.isArray(messages)) {
       return res.status(400).json({ error: 'Invalid request: messages array is required' });
     }
-    
+
     // Create full conversation history with system prompt
     const conversationHistoryForAPI = [
       { role: 'system', content: systemPrompt },
@@ -188,7 +272,7 @@ router.post('/chat-completion', async (req, res) => {
     res.json(response);
   } catch (error) {
     console.error('OpenAI API error:', error);
-    res.status(500).json({ 
+    res.status(500).json({
       error: 'Error processing your request',
       message: error.message
     });
@@ -199,12 +283,12 @@ router.post('/chat-completion', async (req, res) => {
 router.post('/generate-summary', async (req, res) => {
   try {
     const { data } = req.body;
-    
+
     // Input validation
     if (!data) {
       return res.status(400).json({ error: 'Invalid request: data object is required' });
     }
-    
+
     const confirmationPromptMessage = `Please generate a friendly, conversational summary of the following details for the user to confirm. Make it warm and engaging. Use UK spelling if context suggests UK (e.g. £, Leeds). Highlight any missing optional fields (like logistics or specific subject details if not covered) that might be helpful to confirm. Here's the data to summarise:\n${JSON.stringify(data)}`;
 
     const confirmationResponse = await openai.chat.completions.create({
@@ -218,9 +302,9 @@ router.post('/generate-summary', async (req, res) => {
     res.json(confirmationResponse);
   } catch (error) {
     console.error('OpenAI API error:', error);
-    res.status(500).json({ 
+    res.status(500).json({
       error: 'Error generating summary',
-      message: error.message 
+      message: error.message
     });
   }
 });
@@ -229,19 +313,19 @@ router.post('/generate-summary', async (req, res) => {
 router.post('/calculate-budget', (req, res) => {
   try {
     const { data } = req.body;
-    
+
     // Input validation
     if (!data) {
       return res.status(400).json({ error: 'Invalid request: data object is required' });
     }
-    
+
     const newBudget = calculateBudget(data);
     res.json({ newCalculatedBudget: newBudget });
   } catch (error) {
     console.error('Budget calculation error:', error);
-    res.status(500).json({ 
+    res.status(500).json({
       error: 'Error calculating budget',
-      message: error.message 
+      message: error.message
     });
   }
 });

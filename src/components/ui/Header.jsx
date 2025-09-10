@@ -13,6 +13,10 @@ const Header = () => {
     { name: 'How It Works', href: '/how-it-works-ai-process-transparency' },
   ];
 
+    const handleCloseChat = useCallback(() => {
+    setShowAIChat(false);
+  }, []);
+
   const handlePhotographyRequest = useCallback((message) => {
     // Do not close the chat automatically
     console.log("Header received photography request:", message);
@@ -117,7 +121,7 @@ const Header = () => {
       {/* AI Chat Modal */}
       <AIChat
         isOpen={showAIChat}
-        onClose={() => setShowAIChat(false)}
+        onClose={handleCloseChat}
         onPhotographyRequest={handlePhotographyRequest}
       />
     </>

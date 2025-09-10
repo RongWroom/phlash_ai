@@ -4,6 +4,7 @@ const express = require('express');
 const cors = require('cors');
 const bodyParser = require('body-parser');
 const openaiRoutes = require('./api/openai');
+const photographerRoutes = require('./api/photographers');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -29,6 +30,7 @@ app.use((req, res, next) => {
 
 // Routes
 app.use('/api/openai', openaiRoutes);
+app.use('/api/photographers', photographerRoutes);
 
 // Health check endpoint
 app.get('/health', (req, res) => {
@@ -38,6 +40,6 @@ app.get('/health', (req, res) => {
 // Start server
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
-  console.log(`OpenAI API key status: ${process.env.OPENAI_API_KEY ? 'Loaded ✅' : 'Missing ❌'}`);
+  console.log(`OpenAI API key status: ${process.env.OPENAI_API_KEY ? 'Loaded ' : 'Missing '}`);
   console.log(`API key first 10 chars: ${process.env.OPENAI_API_KEY ? process.env.OPENAI_API_KEY.substring(0, 10) + '...' : 'N/A'}`);
 });

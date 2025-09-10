@@ -3,6 +3,120 @@ import React, { useState, useRef, useEffect } from 'react';
 import Icon from '../AppIcon'; // Assuming AppIcon is correctly pathed
 import useOpenAIChatConcierge from '../../hooks/useOpenAIChatConcierge';
 import { motion } from 'framer-motion'; // For animations
+import ReactMarkdown from 'react-markdown';
+import rehypeSanitize from 'rehype-sanitize';
+import { defaultSchema } from 'hast-util-sanitize';
+import { analyticsService } from '../../services/analyticsService';
+
+// Helper component to render message content with Markdown and action links
+const RenderMessageContent = ({ content, onActionClick }) => {
+  // Custom link renderer to handle action: links (render as buttons; prevent navigation)
+  const linkRenderer = ({ href, children }) => {
+    const hrefStr = String(href || '');
+    const match = hrefStr.match(/action:([a-zA-Z0-9_]+)/);
+    if (match) {
+      const actionName = match[1];
+      const onClick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onActionClick(`action:${actionName}`);
+      };
+      return (
+        <button type="button" onClick={onClick} className="text-cyan-600 hover:text-cyan-700 underline focus:outline-none font-medium hover:no-underline">
+          {children}
+        </button>
+      );
+    }
+    // Regular links
+    return (
+      <a href={hrefStr} target="_blank" rel="noopener noreferrer" className="text-cyan-600 hover:text-cyan-700 underline">
+        {children}
+      </a>
+    );
+  };
+
+  // Allow custom protocols like action: in links so we can intercept them as buttons
+  const sanitizeSchema = {
+    ...defaultSchema,
+    attributes: {
+      ...(defaultSchema.attributes || {}),
+      a: [
+        ...((defaultSchema.attributes && defaultSchema.attributes.a) || []),
+        ['href', /^action:.*/], // allow action: links to pass through
+      ],
+    },
+    protocols: {
+      ...(defaultSchema.protocols || {}),
+      href: [
+        ...((defaultSchema.protocols && defaultSchema.protocols.href) || []),
+        'action',
+      ],
+    },
+  };
+
+  const onContainerClick = (e) => {
+    const anchor = e.target && e.target.closest ? e.target.closest('a') : null;
+    if (!anchor) return;
+    const href = anchor.getAttribute('href') || '';
+    const match = href.match(/action:([a-zA-Z0-9_]+)/);
+    if (match) {
+      e.preventDefault();
+      e.stopPropagation();
+      onActionClick(`action:${match[1]}`);
+      return;
+    }
+
+    // Fallback: derive action from anchor text for known options if href is not external
+    const isExternal = /^(https?:|mailto:|tel:)/i.test(href);
+    if (!isExternal) {
+      const label = (anchor.textContent || '').trim().toLowerCase();
+      const labelToAction = {
+        'change currency': 'set_currency',
+        'weddings': 'ask_about_weddings',
+        'wedding': 'ask_about_weddings',
+        'portraits': 'ask_about_portraits',
+        'portrait': 'ask_about_portraits',
+        'headshots': 'ask_about_headshots',
+        'headshot': 'ask_about_headshots',
+        'events': 'ask_about_events',
+        'event': 'ask_about_events',
+        'commercial': 'ask_about_commercial',
+      };
+      const action = labelToAction[label];
+      if (action) {
+        e.preventDefault();
+        e.stopPropagation();
+        onActionClick(`action:${action}`);
+        return;
+      }
+      // Prevent navigation for non-external links without action scheme
+      if (href === '#' || href === '/' || href === '' ) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }
+  };
+
+  return (
+    <div onClick={onContainerClick}>
+      <ReactMarkdown
+        rehypePlugins={[[rehypeSanitize, { schema: sanitizeSchema }]]}
+        components={{
+          a: linkRenderer,
+          // Style other elements to match design
+          p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+          strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
+          em: ({ children }) => <em className="italic">{children}</em>,
+          ul: ({ children }) => <ul className="list-disc list-inside mb-2 space-y-1">{children}</ul>,
+          ol: ({ children }) => <ol className="list-decimal list-inside mb-2 space-y-1">{children}</ol>,
+          li: ({ children }) => <li className="ml-2">{children}</li>,
+        }}
+      >
+        {content}
+      </ReactMarkdown>
+    </div>
+  );
+};
 
 const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
   console.log('[AIChat] Component rendering. isOpen:', isOpen);
@@ -12,17 +126,21 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
   const chatContainerRef = useRef(null); // For scrolling messages
   const hasInitializedRef = useRef(false);
   const inputRef = useRef(null);
+  const lastImpressionMessageRef = useRef(null);
 
   const {
     messages,
     isLoading,
     error, // General error from the hook
-    processUserResponse,
-    initializeConversation,
+    handleUserMessage,
+    initializeConversationIfNeeded,
     initializationError, // Specific error during initialization
-    suggestionBubbles,     // Added
+    suggestionBubbles,     // Legacy fallback
+    chipActions,           // Structured actions from orchestrator
     handleSuggestionClick, // Added
     isThinking,            // Added to show thinking indicator
+    workflowState,
+    userContext,
   } = useOpenAIChatConcierge(onPhotographyRequest);
 
   // Initialize conversation when the chat opens for the first time
@@ -30,9 +148,9 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
     if (isOpen && !hasInitializedRef.current) {
       console.log('[AIChat] Initializing conversation');
       hasInitializedRef.current = true; // Set to true immediately
-      if (typeof initializeConversation === 'function') {
+      if (typeof initializeConversationIfNeeded === 'function') {
         // Run async initialization without awaiting here to prevent blocking UI
-        initializeConversation().catch(err => {
+        initializeConversationIfNeeded().catch(err => {
           console.error('Error during async initializeConversation:', err);
           // Error state is handled by initializationError from the hook
         });
@@ -41,7 +159,7 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
         // This case should ideally be covered by initializationError from the hook
       }
     }
-  }, [isOpen, initializeConversation]);
+  }, [isOpen, initializeConversationIfNeeded]);
 
   // Update general connection error state based on hook's error or initializationError
   useEffect(() => {
@@ -66,6 +184,26 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
     scrollToBottom();
   }, [messages, isLoading, isThinking]); // Also scroll when loading/thinking starts/stops
 
+  // Fire chip impression analytics once per assistant message
+  useEffect(() => {
+    const messageId = userContext?.lastBotMessageId;
+    if (!messageId) return;
+    // Prefer structured actions; if none, fall back to legacy suggestion bubbles
+    const items = (chipActions && chipActions.length > 0)
+      ? chipActions.map(a => ({ id: a.id, label: a.label, type: a.type, action: a.action }))
+      : (suggestionBubbles || []).map((label, i) => ({ id: `legacy_${i}`, label, type: 'send_text' }));
+    if (items.length === 0) return;
+    if (lastImpressionMessageRef.current === messageId) return; // avoid duplicate impressions for same message
+    lastImpressionMessageRef.current = messageId;
+    analyticsService.trackEvent('chip_impression', {
+      sessionId: userContext?.sessionId,
+      lastBotMessageId: messageId,
+      state: workflowState,
+      actions: items,
+      source: chipActions && chipActions.length > 0 ? 'chipActions' : 'suggestionBubbles'
+    });
+  }, [chipActions, suggestionBubbles, userContext?.lastBotMessageId, userContext?.sessionId, workflowState]);
+
   // Focus input when chat opens
   useEffect(() => {
     if (isOpen && inputRef.current) {
@@ -80,17 +218,31 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
   };
 
   const handleSubmit = async (e) => {
+    console.log('[AIChat] handleSubmit triggered. inputMessage:', JSON.stringify(inputMessage), 'isLoading:', isLoading);
     e.preventDefault();
-    if (!inputMessage.trim() || isLoading) return;
+    if (!inputMessage.trim() || isLoading) {
+      console.log('[AIChat] handleSubmit: inputMessage is empty or isLoading is true. Returning.');
+      return;
+    }
 
     const userMessageText = inputMessage.trim();
+    console.log('[AIChat] handleSubmit: userMessageText to process:', JSON.stringify(userMessageText));
     setInputMessage('');
-    await processUserResponse(userMessageText);
+    await handleUserMessage(userMessageText);
     setTimeout(scrollToBottom, 0); // Ensure scroll after state updates
   };
 
   const handleBubbleClick = async (suggestionText) => {
     if (isLoading) return;
+    analyticsService.trackEvent('chip_click', {
+      sessionId: userContext?.sessionId,
+      lastBotMessageId: userContext?.lastBotMessageId,
+      state: workflowState,
+      actionId: `legacy_${suggestionText.toLowerCase().replace(/\s+/g,'_')}`,
+      actionLabel: suggestionText,
+      actionType: 'send_text',
+      source: 'suggestionBubbles'
+    });
     await handleSuggestionClick(suggestionText);
     setTimeout(scrollToBottom, 0); // Ensure scroll after state updates
      if (inputRef.current) {
@@ -102,6 +254,35 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSubmit(e);
+    }
+  };
+
+  // Preferred action handler for structured ChipBar actions
+  const handleChipActionClick = async (action) => {
+    if (isLoading || !action) return;
+    try {
+      // Track click before executing
+      analyticsService.trackEvent('chip_click', {
+        sessionId: userContext?.sessionId,
+        lastBotMessageId: userContext?.lastBotMessageId,
+        state: workflowState,
+        actionId: action.id,
+        actionLabel: action.label,
+        actionType: action.type,
+        source: 'chipActions'
+      });
+      if (action.type === 'open_url' && typeof action.action === 'string') {
+        window.open(action.action, '_blank', 'noopener');
+        return;
+      }
+      if (action.type === 'send_text') {
+        await handleUserMessage(action.label);
+      } else {
+        await handleUserMessage(`action:${action.action}`);
+      }
+    } finally {
+      setTimeout(scrollToBottom, 0);
+      if (inputRef.current) inputRef.current.focus();
     }
   };
 
@@ -149,8 +330,10 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
 
         {/* Messages Area */}
         <div ref={chatContainerRef} className="flex-1 overflow-y-auto p-4 space-y-4 scroll-smooth">
-          {messages.map((message) => (
-            <motion.div
+          {messages
+            .filter((m) => !(m.role === 'user' && typeof m.content === 'string' && m.content.startsWith('action:')))
+            .map((message) => (
+           <motion.div
               key={message.id}
               className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
               initial={{ opacity: 0, y: 10 }}
@@ -166,7 +349,7 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
                     : 'bg-white text-neutral-800 border border-neutral-200/80 rounded-bl-none'
                 }`}
               >
-                <p className="whitespace-pre-wrap">{message.content}</p>
+                <RenderMessageContent content={message.content} onActionClick={handleUserMessage} />
               </div>
             </motion.div>
           ))}
@@ -203,8 +386,8 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
                 <button
                   onClick={() => {
                     hasInitializedRef.current = false; // Allow re-initialization attempt
-                    if (typeof initializeConversation === 'function') {
-                       initializeConversation().catch(err => console.error('Error on retry init:', err));
+                    if (typeof initializeConversationIfNeeded === 'function') {
+                       initializeConversationIfNeeded().catch(err => console.error('Error on retry init:', err));
                     }
                   }}
                   className="mt-2 px-3 py-1.5 bg-red-600 text-white rounded-md text-xs hover:bg-red-700 transition-colors focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-1 focus:ring-offset-red-50"
@@ -216,8 +399,31 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
           </div>
         )}
 
-        {/* Suggestion Bubbles Area */}
-        {suggestionBubbles && suggestionBubbles.length > 0 && !displayError && (
+        {/* ChipBar - prefers structured actions; falls back to legacy suggestionBubbles */}
+        {chipActions && chipActions.length > 0 && !displayError && (
+          <div className="px-4 pt-3 pb-1 border-t border-neutral-200/80">
+            <div className="flex flex-wrap gap-2 justify-start" role="group" aria-label="Quick actions">
+              {chipActions.map((act, index) => (
+                <motion.button
+                  key={act.id || `${act.action}-${index}`}
+                  onClick={() => handleChipActionClick(act)}
+                  className="text-xs sm:text-sm px-3 py-1.5 bg-cyan-50 hover:bg-cyan-100 border border-cyan-200/70 hover:border-cyan-300 rounded-full transition-all duration-200 ease-in-out text-cyan-700 hover:text-cyan-800 focus:outline-none focus:ring-1 focus:ring-cyan-500 shadow-xs hover:shadow-sm"
+                  whileHover={{ y: -1 }}
+                  whileTap={{ scale: 0.97 }}
+                  initial={{ opacity: 0, y: 5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2, delay: index * 0.05 }}
+                  disabled={isLoading}
+                >
+                  {act.label}
+                </motion.button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Legacy fallback bubbles (to be removed once ChipBar is fully adopted) */}
+        {(!chipActions || chipActions.length === 0) && suggestionBubbles && suggestionBubbles.length > 0 && !displayError && (
           <div className="px-4 pt-3 pb-1 border-t border-neutral-200/80">
             <div className="flex flex-wrap gap-2 justify-start">
               {suggestionBubbles.map((suggestion, index) => (
