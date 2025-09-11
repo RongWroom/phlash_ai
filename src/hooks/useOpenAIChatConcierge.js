@@ -5,6 +5,8 @@ import axios from 'axios';
 import { getRepresentativeExample, formatBaselineForType } from '../services/pricingKnowledgeBase';
 import { searchPhotographers, contactPhotographers } from '../services/photographerService';
 import { vipConciergeOrchestrator } from '../services/vipConciergeOrchestrator';
+import { contextManager } from '../services/contextManager';
+import { intentRecognition } from '../services/intentRecognition';
 
 // --- Constants from bot-logic.md ---
 const DEFAULT_CURRENCY = { code: 'GBP', symbol: '£', name: 'British Pound' }; // Assuming UK-centric as per existing budget logic
@@ -55,6 +57,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
   const [workflowState, setWorkflowState] = useState('idle');
   const sessionRef = useRef(null);
   const orchestratorInitialized = useRef(false);
+  const contextInitialized = useRef(false);
 
   const [userContext, setUserContext] = useState({
     preferredCurrency: DEFAULT_CURRENCY,
@@ -65,6 +68,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     lastBotMessageId: null,
     intentHistory: [],
     sessionId: null,
+    lastBotQuestion: null, // Track last question for context-aware intent recognition
   });
   const [exchangeRates, setExchangeRates] = useState({});
 
@@ -82,11 +86,21 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     };
 
     setMessages((prevMessages) => [...prevMessages, newMessage]);
+
+    // Update context manager
+    if (userContext.sessionId && contextInitialized.current) {
+      contextManager.addMessage(userContext.sessionId, role, newMessage.content);
+    }
+
     if (role === 'assistant') {
-      setUserContext(prevCtx => ({ ...prevCtx, lastBotMessageId: newMessage.id }));
+      setUserContext(prevCtx => ({
+        ...prevCtx,
+        lastBotMessageId: newMessage.id,
+        lastBotQuestion: newMessage.content // Track for context-aware intent
+      }));
     }
     return newMessage;
-  }, []);
+  }, [userContext.sessionId]);
 
   // Extract inline actions from markdown like [Label](action:foo_bar)
   const extractActionsFromMarkdown = useCallback((md) => {
@@ -114,7 +128,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     }
   }, []);
 
-  // Initialize VIP Concierge Orchestrator session
+  // Initialize VIP Concierge Orchestrator session and Context Manager
   useEffect(() => {
     const initializeSession = async () => {
       if (!orchestratorInitialized.current) {
@@ -123,15 +137,20 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
           if (!localStorage.getItem('userId')) {
             localStorage.setItem('userId', userId);
           }
-          
+
           const session = await vipConciergeOrchestrator.createSession(userId, {
             currency: userContext.preferredCurrency.code,
             locale: 'en-GB',
             source: 'web',
             preferences: {}
           });
-          
+
           sessionRef.current = session;
+
+          // Initialize context manager
+          contextManager.initializeContext(session.sessionId, userId);
+          contextInitialized.current = true;
+
           setUserContext(prev => ({ ...prev, sessionId: session.sessionId }));
           orchestratorInitialized.current = true;
           console.log('VIP Concierge session initialized:', session.sessionId);
@@ -141,7 +160,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
         }
       }
     };
-    
+
     initializeSession();
     fetchExchangeRates();
   }, [fetchExchangeRates, userContext.preferredCurrency.code]);
@@ -177,7 +196,6 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     return convertPrice(usdAmount, targetCurrencyCode, rates);
   }, [convertPrice]);
 
-
   const formatPrice = useCallback((amount, currencyObj) => {
     if (typeof amount !== 'number' || !currencyObj || !currencyObj.symbol) {
       return 'Price unavailable';
@@ -186,69 +204,39 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
   }, []);
 
   const processNaturalLanguage = useCallback(async (text, currentContext) => {
-    const lowerText = text.toLowerCase();
+    // Use enhanced intent recognition
+    const intentResult = intentRecognition.classifyIntent(text, {
+      hasActiveConversation: true,
+      lastBotQuestion: currentContext.lastBotQuestion
+    });
 
-    // --- START NEW BUDGET RECOGNITION ---
-    const budgetRegex = /(?:([£$€¥])\s*(\d+(?:\.\d{1,2})?))|(?:(\d+(?:\.\d{1,2})?)\s*([a-zA-Z]{2,8}|pounds?|dollars?|euros?|yen))/i;
-    const budgetMatch = text.match(budgetRegex);
+    const entities = intentRecognition.extractEntities(text);
 
-    if (budgetMatch) {
-      let amount, currencySymbol, currencyCode;
-      if (budgetMatch[1] && budgetMatch[2]) { // Pattern: £100 or $100
-        currencySymbol = budgetMatch[1];
-        amount = parseFloat(budgetMatch[2]);
-        if (currencySymbol === '£') currencyCode = 'GBP';
-        else if (currencySymbol === '$') currencyCode = 'USD';
-        else if (currencySymbol === '€') currencyCode = 'EUR';
-        else if (currencySymbol === '¥') currencyCode = 'JPY';
-      } else if (budgetMatch[3] && budgetMatch[4]) { // Pattern: 100 GBP or 100 dollars
-        amount = parseFloat(budgetMatch[3]);
-        const currencyNameOrCode = budgetMatch[4].toLowerCase();
-        const foundCurrency = SUPPORTED_CURRENCIES.find(
-          c => c.code.toLowerCase() === currencyNameOrCode || 
-               c.names.some(n => n === currencyNameOrCode) ||
-               c.name.toLowerCase() === currencyNameOrCode
-        );
-        if (foundCurrency) {
-          currencyCode = foundCurrency.code;
-        } else if (currencyNameOrCode.includes('dollar')) currencyCode = 'USD';
-        else if (currencyNameOrCode.includes('pound')) currencyCode = 'GBP';
-        else if (currencyNameOrCode.includes('euro')) currencyCode = 'EUR';
+    // Update context manager with extracted information
+    if (currentContext.sessionId && Object.keys(entities).length > 0) {
+      const extractedInfo = {};
+
+      if (entities.photographyType) {
+        extractedInfo.photographyType = entities.photographyType.value;
+      }
+      if (entities.budget) {
+        extractedInfo.budget = entities.budget.parsed;
+      }
+      if (entities.date) {
+        extractedInfo.date = entities.date.value;
+      }
+      if (entities.location) {
+        extractedInfo.location = entities.location.value;
       }
 
-      if (amount && !isNaN(amount)) {
-        return { 
-          intent: 'set_budget', 
-          entities: { 
-            amount: amount, 
-            currencyCode: currencyCode || currentContext.preferredCurrency.code
-          } 
-        };
-      }
+      contextManager.updateExtractedInfo(currentContext.sessionId, extractedInfo);
     }
-    // --- END NEW BUDGET RECOGNITION ---
 
-    // Simple keyword matching - replace with more robust NLU later
-    if (lowerText.includes('hello') || lowerText.includes('hi') || lowerText.includes('hey')) return { intent: 'greeting', entities: {} };
-    if (lowerText.includes('wedding')) return { intent: 'ask_about_weddings', entities: { photographyType: 'wedding' } };
-    if (lowerText.includes('portrait')) return { intent: 'ask_about_portraits', entities: { photographyType: 'portrait' } };
-    if (lowerText.includes('headshot')) return { intent: 'ask_about_headshots', entities: { photographyType: 'headshot' } };
-    if (lowerText.includes('commercial') || lowerText.includes('business')) return { intent: 'ask_about_commercial', entities: { photographyType: 'commercial' } };
-    if (lowerText.includes('event')) return { intent: 'ask_about_events', entities: { photographyType: 'event' } };
-    if (lowerText.includes('price') || lowerText.includes('cost') || lowerText.includes('how much')) return { intent: 'inquire_pricing', entities: {} };
-    if (lowerText.includes('currency') || SUPPORTED_CURRENCIES.some(c => c.names.some(n => lowerText.includes(n)))) {
-      for (const currency of SUPPORTED_CURRENCIES) {
-        if (currency.names.some(n => lowerText.includes(n)) || lowerText.includes(currency.code.toLowerCase())) {
-          return { intent: 'set_currency', entities: { currencyCode: currency.code } };
-        }
-      }
-      return { intent: 'set_currency', entities: {} }; // General currency query
-    }
-    if (lowerText.includes('yes') || lowerText.includes('confirm') || lowerText.includes('correct')) return { intent: 'confirmation_yes', entities: {} };
-    if (lowerText.includes('no') || lowerText.includes('change') || lowerText.includes('wrong')) return { intent: 'confirmation_no', entities: {} };
-    if (lowerText.includes('help') || lowerText.includes('support') || lowerText.includes('human')) return { intent: 'request_human_handoff', entities: {} };
-
-    return { intent: 'fallback', entities: {} }; // Default fallback
+    return {
+      intent: intentResult.intent,
+      confidence: intentResult.confidence,
+      entities
+    };
   }, []);
 
   const generateGreetingResponse = useCallback((currentContext) => {
@@ -295,7 +283,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     setIsThinking(true);
     setError(null);
     const userMessageId = uuidv4();
-    
+
     // Don't display internal action messages in chat
     if (!userMessageText.startsWith('action:')) {
       addMessage('user', userMessageText, userMessageId);
@@ -305,26 +293,33 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     let identifiedIntent = null;
     let relevantEntities = {};
     let updatedUserContext = { ...userContext };
-    
+
     // Use VIP Orchestrator for complex workflows
     if (sessionRef.current && userContext.sessionId) {
       try {
+        // Get optimized context from context manager
+        const optimizedContext = contextManager.getOptimizedContext(userContext.sessionId);
+
         const orchestratorResponse = await vipConciergeOrchestrator.processMessage(
           userContext.sessionId,
           userMessageText,
           {
             currency: userContext.preferredCurrency.code,
             exchangeRates,
-            timestamp: new Date()
+            timestamp: new Date(),
+            conversationContext: optimizedContext
           }
         );
-        
+
         if (orchestratorResponse.success) {
           setWorkflowState(orchestratorResponse.state);
-          
+
+          // Update conversation state in context manager
+          contextManager.updateConversationState(userContext.sessionId, orchestratorResponse.state);
+
           // Handle orchestrator response - now normalized with text and actions
           const response = orchestratorResponse.response;
-          
+
           // Always update chips from actions
           if (response.actions && Array.isArray(response.actions)) {
             setChipActions(response.actions);
@@ -333,20 +328,20 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
             setChipActions([]);
             setSuggestionBubbles([]); // Clear chips if no actions
           }
-          
+
           switch (response.responseType || response.type) {
             case 'discovery':
               botResponseText = response.text;
               break;
-              
+
             case 'searching':
               // Display the searching message immediately with interim actions
               addMessage('assistant', response.text);
-              
+
               // Use a separate async function to handle the matching process
-                            const findMatchesAndRespond = async () => {
+              const findMatchesAndRespond = async () => {
                 try {
-                                    const searchResults = await searchPhotographers(sessionRef.current.getContext().type || 'photographer');
+                  const searchResults = await searchPhotographers(sessionRef.current.context.photographyType || 'photographer');
                   setLastSearchResults(searchResults);
                   if (searchResults && searchResults.length > 0) {
                     let resultMessage = "Here are some photographers I found on the web:";
@@ -372,21 +367,21 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
 
               findMatchesAndRespond();
               return;
-              
+
             case 'budget_adjustment':
             case 'negotiation':
               botResponseText = response.text;
               break;
-              
+
             case 'gather_more_info':
               botResponseText = response.text;
               break;
-              
+
             case 'no_matches':
             case 'no_availability':
               botResponseText = response.text;
               break;
-              
+
             case 'payment':
               botResponseText = response.text;
               // Trigger the onPhotographyRequest callback for payment flow
@@ -398,32 +393,32 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
                 });
               }
               break;
-              
+
             case 'confirmation':
               botResponseText = response.text;
               break;
-              
+
             case 'escalation':
               botResponseText = response.text;
               break;
-              
+
             case 'no_matches_escalation':
               botResponseText = response.text;
               break;
-              
+
             case 'escalation_confirmed':
               botResponseText = response.text;
               break;
-              
+
             case 'clarification':
               botResponseText = response.text;
               break;
-              
+
             default:
               // Handle other response types
               botResponseText = response.text || 'Processing your request...';
           }
-          
+
           // Add bot response to messages
           addMessage('assistant', botResponseText);
           // Fallback: if no actions were provided, try extracting from markdown text
@@ -441,7 +436,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
         // Fall back to existing logic if orchestrator fails
       }
     }
-    
+
     // Fallback to existing simple logic for basic interactions or if orchestrator not available
 
     if (userMessageText.startsWith("action:")) {
@@ -525,7 +520,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
         // Here, you might transition to collecting specific data points or use the onPhotographyRequest callback
         break;
 
-            case 'contact_photographers':
+      case 'contact_photographers':
         if (lastSearchResults && lastSearchResults.length > 0) {
           try {
             addMessage('assistant', 'Contacting the photographers for you. This may take a moment...');
@@ -557,25 +552,23 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
       case "fallback":
       default:
         try {
-          // Use existing OpenAI backend for unhandled/complex queries
-          const currentMessageHistoryForApi = messages.map(m => ({
-            role: m.role,
-            content: typeof m.content === 'string' ? m.content : JSON.stringify(m.content)
-          }));
+          // Get optimized context from context manager
+          const optimizedContext = contextManager.getOptimizedContext(userContext.sessionId);
 
+          // Combine optimized context with current message
           const allMessagesForApi = [
-            ...currentMessageHistoryForApi,
-            { role: 'user', content: userMessageText } // userMessageText is the current input from handleUserMessage args
+            ...optimizedContext,
+            { role: 'user', content: userMessageText }
           ];
 
           const payload = {
-            messages: allMessagesForApi.slice(-5), // Now slice the most recent, including the current one
+            messages: allMessagesForApi,
             userContext: {
               preferredCurrency: updatedUserContext.preferredCurrency.code,
               currentPhotographyType: updatedUserContext.currentPhotographyType,
             }
           };
-          console.log('[DEBUG] Fallback: Sending to /api/openai/chat-completion with payload:', JSON.stringify(payload, null, 2));
+          console.log('[DEBUG] Fallback: Sending to /api/openai/chat-completion with optimized context');
           const aiResponse = await apiClient.post('/api/openai/chat-completion', payload);
           botResponseText = aiResponse.data.choices[0]?.message?.content;
           if (typeof botResponseText !== 'string' || !botResponseText.trim()) {
@@ -584,7 +577,23 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
           }
         } catch (apiErr) {
           console.error('Fallback AI response error:', apiErr);
-          botResponseText = "I'm sorry, I'm having a little trouble understanding that. Could you try rephrasing, or would you like to see [Service Options](action:show_service_options) or [Talk to a Human](action:request_human_handoff)?";
+
+          // Use intent recognition to provide better error recovery
+          const suggestedIntents = intentRecognition.getSuggestedIntents(identifiedIntent, updatedUserContext);
+          const suggestions = suggestedIntents.map(intent => {
+            const intentLabels = {
+              'photography_inquiry': 'Browse Services',
+              'budget_statement': 'Discuss Budget',
+              'human_handoff': 'Talk to Human',
+              'help_request': 'Get Help'
+            };
+            return intentLabels[intent] || intent;
+          });
+
+          botResponseText = "I'm having trouble understanding that. Here are some things I can help with:";
+          suggestions.forEach(s => {
+            botResponseText += `\n- ${s}`;
+          });
         }
         break;
     }
@@ -598,7 +607,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     setUserContext(updatedUserContext);
     setIsLoading(false);
     setIsThinking(false);
-  }, [messages, isLoading, userContext, exchangeRates, addMessage, processNaturalLanguage, generateGreetingResponse, getCurrencyDetails, generateCurrencySelectionOptions, convertFromGBP, formatPrice, onPhotographyRequest, setWorkflowState, extractActionsFromMarkdown, lastSearchResults]);
+  }, [isLoading, userContext, exchangeRates, addMessage, processNaturalLanguage, generateGreetingResponse, getCurrencyDetails, generateCurrencySelectionOptions, convertFromGBP, formatPrice, onPhotographyRequest, setWorkflowState, extractActionsFromMarkdown, lastSearchResults]);
 
   const initializeConversationIfNeeded = useCallback(async () => {
     setInitializationError(null);
@@ -620,7 +629,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
         setIsThinking(false);
       }
     }
-  }, [messages.length, addMessage, userContext, generateGreetingResponse]);
+  }, [messages.length, generateGreetingResponse, userContext, addMessage]);
 
   const handleSuggestionClick = useCallback(async (suggestionText) => {
     if (!suggestionText || !suggestionText.trim() || isLoading) return;
