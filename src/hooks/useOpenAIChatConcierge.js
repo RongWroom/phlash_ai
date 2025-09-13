@@ -12,6 +12,11 @@ import { extractActionsFromMarkdown } from '../services/chat/messageUtils';
 import { processNaturalLanguage as processNLPure } from '../services/chat/intentProcessing';
 import { DEFAULT_CURRENCY, NORMALIZE_TYPE } from '../services/chat/constants';
 import { formatPrice } from '../services/chat/formatters';
+import { handleCaptureLocation, handleSubmitLocation } from '../services/chat/flowHandlers/location';
+import { handleCaptureDate, handleSubmitDate, handleSetDateThisWeekend, handleSetDateNextWeekend, handleSetDateNextMonth, handleSetDateFlexible } from '../services/chat/flowHandlers/dates';
+import { handleSubmitName, handleCaptureEmail, handleSubmitEmail } from '../services/chat/flowHandlers/identity';
+import { handleSetBudgetUnder100, handleSetBudgetUnder250, handleSetBudgetUnder500, handleSetBudget500_1000, handleSetBudget1000_2000, handleSetBudget2000_5000, handleSetBudget500_1500, handleSetBudget1500_5000, handleSetBudget5000Plus, handleSubmitBudget } from '../services/chat/flowHandlers/budget';
+import { handleAskAboutWeddings, handleAskAboutPortraits, handleAskAboutHeadshots, handleAskAboutCommercial, handleAskAboutEvents } from '../services/chat/flowHandlers/style';
 
 // --- Constants from bot-logic.md ---
 // constants moved to services/chat/constants
@@ -414,27 +419,38 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
         botResponseText = generateGreetingResponse(updatedUserContext);
         break;
       case 'capture_email':
-        updatedUserContext.awaitingEmail = true;
-        botResponseText = "Great — I can email you the curated results. What's the best email to use?";
+        {
+          const { botResponseText: brt, contextUpdates } = handleCaptureEmail();
+          botResponseText = brt;
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+        }
         break;
       case 'submit_name':
-        updatedUserContext.userName = relevantEntities?.name?.value || userMessageText.trim();
-        updatedUserContext.awaitingName = false;
-        botResponseText = `Nice to meet you, ${updatedUserContext.userName}! What's your budget for this ${updatedUserContext.currentPhotographyType} project?`;
-        if ((updatedUserContext.currentPhotographyType || '').toLowerCase() === 'commercial') {
-          botResponseText += `\n\nNote: Commercial budgets may vary a lot depending on what you're trying to achieve (usage, production, styling).`;
+        {
+          const { botResponseText: brt, nextChipActions, contextUpdates } = handleSubmitName({
+            userMessageText,
+            relevantEntities,
+            userContext: updatedUserContext,
+            getBudgetChipsForType,
+          });
+          botResponseText = brt;
+          if (nextChipActions && nextChipActions.length > 0) setChipActions(nextChipActions);
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
         }
-        // Show budget chips
-        setChipActions(getBudgetChipsForType(updatedUserContext.currentPhotographyType));
         break;
 
       case 'submit_email':
-        updatedUserContext.userEmail = relevantEntities?.email?.value || userMessageText.trim();
-        updatedUserContext.awaitingEmail = false;
-        const userName = updatedUserContext.userName ? `, ${updatedUserContext.userName}` : '';
-        botResponseText = `Perfect${userName}! I have everything I need. Let me search for ${updatedUserContext.currentPhotographyType} photographers in ${updatedUserContext.userLocation} within your budget...`;
-        // Trigger search after a brief delay
-        setTimeout(() => handleUserMessage('action:start_search'), 100);
+        {
+          const { botResponseText: brt, nextChipActions, contextUpdates, postAction } = handleSubmitEmail({
+            userMessageText,
+            relevantEntities,
+            userContext: updatedUserContext,
+          });
+          botResponseText = brt;
+          if (nextChipActions && nextChipActions.length > 0) setChipActions(nextChipActions);
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+          if (postAction === 'start_search') setTimeout(() => handleUserMessage('action:start_search'), 100);
+        }
         break;
       case 'capture_name':
         botResponseText = "What's your name so I can personalize your search?";
@@ -464,124 +480,95 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
         break;
 
       case 'capture_location':
-        botResponseText = "What city or area are you looking for photographers in?";
-        // Generate city chips with popular UK cities
-        const cityChips = generateCityChips();
-        setChipActions(cityChips);
+        {
+          const { botResponseText: brt, nextChipActions } = handleCaptureLocation({ generateCityChips });
+          botResponseText = brt;
+          setChipActions(nextChipActions || []);
+        }
         break;
 
       case 'submit_location':
-        console.log('[DEBUG] Processing location:', userMessageText, 'entities:', relevantEntities);
-        // Check if location is in entities (from city chip selection) or extract from text
-        let location;
-        if (relevantEntities.location && relevantEntities.location.value) {
-          location = relevantEntities.location.value;
-        } else {
-          const locationMatch = userMessageText.match(/(?:in |at |near |around |^)([A-Z][a-z]+(\s+[A-Z][a-z]+)*)/i);
-          location = locationMatch ? locationMatch[1].trim() : userMessageText.trim();
-        }
-        console.log('[DEBUG] Extracted location:', location);
-        updatedUserContext.currentLocation = location;
-        updatedUserContext.userLocation = location; // Keep both for compatibility
-        botResponseText = `Great! ${location} it is.`;
-
-        if (!updatedUserContext.userDate) {
-          botResponseText += ` When do you need the photographer?`;
-          // Generate date chips
-          const dateChips = generateDateChips();
-          console.log('[DEBUG] Setting date chips:', dateChips);
-          setChipActions(dateChips);
-        } else if (!updatedUserContext.userEmail) {
-          updatedUserContext.awaitingEmail = true;
-          botResponseText += ` What's your email so I can send you the curated results?`;
-        } else {
-          // We have everything, trigger search
-          botResponseText += ` I have everything I need. Let me search for ${updatedUserContext.currentPhotographyType} photographers...`;
-          setTimeout(() => handleUserMessage('action:start_search'), 100);
+        {
+          const { botResponseText: brt, nextChipActions, contextUpdates, postAction } = handleSubmitLocation({
+            userMessageText,
+            relevantEntities,
+            userContext: updatedUserContext,
+            generateDateChips,
+          });
+          botResponseText = brt;
+          if (nextChipActions && nextChipActions.length > 0) {
+            setChipActions(nextChipActions);
+          }
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+          if (postAction === 'start_search') {
+            setTimeout(() => handleUserMessage('action:start_search'), 100);
+          }
         }
         break;
 
       case 'capture_date':
-        botResponseText = "When do you need the photographer?";
+        {
+          const { botResponseText: brt } = handleCaptureDate();
+          botResponseText = brt;
+        }
         break;
 
       case 'submit_date':
-        updatedUserContext.userDate = relevantEntities.date || userMessageText.trim();
-        botResponseText = `Perfect — ${updatedUserContext.userDate}.`;
-
-        if (!updatedUserContext.userName) {
-          updatedUserContext.awaitingName = true;
-          botResponseText += ` What's your name so I can personalize your search?`;
-        } else if (!updatedUserContext.currentLocation) {
-          botResponseText += ` What city or area are you looking for photographers in?`;
-        } else if (!updatedUserContext.userEmail) {
-          updatedUserContext.awaitingEmail = true;
-          botResponseText += ` What's your email so I can send you the curated results?`;
-        } else {
-          // We have everything, trigger search
-          botResponseText += ` I have everything I need. Let me search for ${updatedUserContext.currentPhotographyType} photographers...`;
-          setTimeout(() => handleUserMessage('action:start_search'), 100);
+        {
+          const { botResponseText: brt, nextChipActions, contextUpdates, postAction } = handleSubmitDate({
+            userMessageText,
+            relevantEntities,
+            userContext: updatedUserContext,
+          });
+          botResponseText = brt;
+          if (nextChipActions && nextChipActions.length > 0) setChipActions(nextChipActions);
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+          if (postAction === 'start_search') setTimeout(() => handleUserMessage('action:start_search'), 100);
         }
         break;
 
       // Date chip handlers
       case 'set_date_this_weekend':
-        updatedUserContext.userDate = 'This weekend';
-        botResponseText = `Perfect! This weekend it is.`;
-        // Continue flow - check what's missing next
-        if (!updatedUserContext.userEmail) {
-          updatedUserContext.awaitingEmail = true;
-          botResponseText += ` What's your email so I can send you the curated results?`;
-          // Clear chips for text input
-          setChipActions([]);
-        } else {
-          botResponseText += ` I have everything I need. Let me search for ${updatedUserContext.currentPhotographyType} photographers...`;
-          setTimeout(() => handleUserMessage('action:start_search'), 100);
+        {
+          const { botResponseText: brt, nextChipActions, contextUpdates, postAction } = handleSetDateThisWeekend({ userContext: updatedUserContext });
+          botResponseText = brt;
+          if (nextChipActions && nextChipActions.length > 0) setChipActions(nextChipActions);
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+          if (postAction === 'start_search') setTimeout(() => handleUserMessage('action:start_search'), 100);
+          else setChipActions([]); // ensure clear chips for email input
         }
         break;
 
       case 'set_date_next_weekend':
-        updatedUserContext.userDate = 'Next weekend';
-        botResponseText = `Great! Next weekend works perfectly.`;
-        if (!updatedUserContext.userEmail) {
-          updatedUserContext.awaitingEmail = true;
-          botResponseText += ` What's your email so I can send you the curated results?`;
-          // Clear chips for text input
-          setChipActions([]);
-        } else {
-          botResponseText += ` I have everything I need. Let me search for ${updatedUserContext.currentPhotographyType} photographers...`;
-          setTimeout(() => handleUserMessage('action:start_search'), 100);
+        {
+          const { botResponseText: brt, nextChipActions, contextUpdates, postAction } = handleSetDateNextWeekend({ userContext: updatedUserContext });
+          botResponseText = brt;
+          if (nextChipActions && nextChipActions.length > 0) setChipActions(nextChipActions);
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+          if (postAction === 'start_search') setTimeout(() => handleUserMessage('action:start_search'), 100);
+          else setChipActions([]);
         }
         break;
 
       case 'set_date_next_month':
-        const nextMonth = new Date();
-        nextMonth.setMonth(nextMonth.getMonth() + 1);
-        const monthName = nextMonth.toLocaleDateString('en-GB', { month: 'long' });
-        updatedUserContext.userDate = `Next month (${monthName})`;
-        botResponseText = `Excellent! ${monthName} gives us plenty of options.`;
-        if (!updatedUserContext.userEmail) {
-          updatedUserContext.awaitingEmail = true;
-          botResponseText += ` What's your email so I can send you the curated results?`;
-          // Clear chips for text input
-          setChipActions([]);
-        } else {
-          botResponseText += ` I have everything I need. Let me search for ${updatedUserContext.currentPhotographyType} photographers...`;
-          setTimeout(() => handleUserMessage('action:start_search'), 100);
+        {
+          const { botResponseText: brt, nextChipActions, contextUpdates, postAction } = handleSetDateNextMonth({ userContext: updatedUserContext });
+          botResponseText = brt;
+          if (nextChipActions && nextChipActions.length > 0) setChipActions(nextChipActions);
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+          if (postAction === 'start_search') setTimeout(() => handleUserMessage('action:start_search'), 100);
+          else setChipActions([]);
         }
         break;
 
       case 'set_date_flexible':
-        updatedUserContext.userDate = 'Flexible timing';
-        botResponseText = `Perfect! Flexible timing gives us the best selection.`;
-        if (!updatedUserContext.userEmail) {
-          updatedUserContext.awaitingEmail = true;
-          botResponseText += ` What's your email so I can send you the curated results?`;
-          // Clear chips for text input
-          setChipActions([]);
-        } else {
-          botResponseText += ` I have everything I need. Let me search for ${updatedUserContext.currentPhotographyType} photographers...`;
-          setTimeout(() => handleUserMessage('action:start_search'), 100);
+        {
+          const { botResponseText: brt, nextChipActions, contextUpdates, postAction } = handleSetDateFlexible({ userContext: updatedUserContext });
+          botResponseText = brt;
+          if (nextChipActions && nextChipActions.length > 0) setChipActions(nextChipActions);
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+          if (postAction === 'start_search') setTimeout(() => handleUserMessage('action:start_search'), 100);
+          else setChipActions([]);
         }
         break;
 
@@ -606,99 +593,129 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
         break;
 
       case 'set_budget_under_100':
-        updatedUserContext.currentBudgetRange = { min: 0, max: 100 };
-        botResponseText = `Okay so we have ${updatedUserContext.currentPhotographyType || 'photography'} with a budget under £100.`;
-        // Trigger location capture to ask for city and set chips centrally
-        setTimeout(() => handleUserMessage('capture_location'), 100);
+        {
+          const { botResponseText: brt, contextUpdates, postAction } = handleSetBudgetUnder100({ userContext: updatedUserContext });
+          botResponseText = brt;
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+          if (postAction === 'capture_location') setTimeout(() => handleUserMessage('capture_location'), 100);
+        }
         break;
 
       case 'set_budget_under_250':
-        updatedUserContext.currentBudgetRange = { min: 0, max: 250 };
-        botResponseText = `Okay so we have ${updatedUserContext.currentPhotographyType || 'photography'} with a budget under £250.`;
-        setTimeout(() => handleUserMessage('capture_location'), 100);
+        {
+          const { botResponseText: brt, contextUpdates, postAction } = handleSetBudgetUnder250({ userContext: updatedUserContext });
+          botResponseText = brt;
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+          if (postAction === 'capture_location') setTimeout(() => handleUserMessage('capture_location'), 100);
+        }
         break;
 
       case 'set_budget_500_1000':
-        updatedUserContext.currentBudgetRange = { min: 500, max: 1000 };
-        botResponseText = `Okay so we have ${updatedUserContext.currentPhotographyType || 'photography'} with a budget of roughly £500-£1000.`;
-        // Trigger location capture to ask for city and set chips centrally
-        setTimeout(() => handleUserMessage('capture_location'), 100);
+        {
+          const { botResponseText: brt, contextUpdates, postAction } = handleSetBudget500_1000({ userContext: updatedUserContext });
+          botResponseText = brt;
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+          if (postAction === 'capture_location') setTimeout(() => handleUserMessage('capture_location'), 100);
+        }
         break;
 
       case 'set_budget_1000_2000':
-        updatedUserContext.currentBudgetRange = { min: 1000, max: 2000 };
-        botResponseText = `Okay so we have ${updatedUserContext.currentPhotographyType || 'photography'} with a budget of roughly £1000-£2000.`;
-        setTimeout(() => handleUserMessage('capture_location'), 100);
+        {
+          const { botResponseText: brt, contextUpdates, postAction } = handleSetBudget1000_2000({ userContext: updatedUserContext });
+          botResponseText = brt;
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+          if (postAction === 'capture_location') setTimeout(() => handleUserMessage('capture_location'), 100);
+        }
         break;
 
       case 'set_budget_2000_5000':
-        updatedUserContext.currentBudgetRange = { min: 2000, max: 5000 };
-        botResponseText = `Okay so we have ${updatedUserContext.currentPhotographyType || 'photography'} with a budget of roughly £2000-£5000.`;
-        setTimeout(() => handleUserMessage('capture_location'), 100);
+        {
+          const { botResponseText: brt, contextUpdates, postAction } = handleSetBudget2000_5000({ userContext: updatedUserContext });
+          botResponseText = brt;
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+          if (postAction === 'capture_location') setTimeout(() => handleUserMessage('capture_location'), 100);
+        }
         break;
 
       case 'set_budget_500_1500':
-        updatedUserContext.currentBudgetRange = { min: 500, max: 1500 };
-        botResponseText = `Okay so we have ${updatedUserContext.currentPhotographyType || 'photography'} with a budget of roughly £500-£1,500.`;
-        setTimeout(() => handleUserMessage('capture_location'), 100);
+        {
+          const { botResponseText: brt, contextUpdates, postAction } = handleSetBudget500_1500({ userContext: updatedUserContext });
+          botResponseText = brt;
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+          if (postAction === 'capture_location') setTimeout(() => handleUserMessage('capture_location'), 100);
+        }
         break;
 
       case 'set_budget_1500_5000':
-        updatedUserContext.currentBudgetRange = { min: 1500, max: 5000 };
-        botResponseText = `Okay so we have ${updatedUserContext.currentPhotographyType || 'photography'} with a budget of roughly £1,500-£5,000.`;
-        setTimeout(() => handleUserMessage('capture_location'), 100);
+        {
+          const { botResponseText: brt, contextUpdates, postAction } = handleSetBudget1500_5000({ userContext: updatedUserContext });
+          botResponseText = brt;
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+          if (postAction === 'capture_location') setTimeout(() => handleUserMessage('capture_location'), 100);
+        }
         break;
 
       case 'set_budget_5000_plus':
-        updatedUserContext.currentBudgetRange = { min: 5000, max: null };
-        botResponseText = `Okay so we have ${updatedUserContext.currentPhotographyType || 'photography'} with a budget of £5000+.`;
-        setTimeout(() => handleUserMessage('capture_location'), 100);
+        {
+          const { botResponseText: brt, contextUpdates, postAction } = handleSetBudget5000Plus({ userContext: updatedUserContext });
+          botResponseText = brt;
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+          if (postAction === 'capture_location') setTimeout(() => handleUserMessage('capture_location'), 100);
+        }
         break;
 
       case 'set_budget_under_500':
-        updatedUserContext.currentBudgetRange = { min: 0, max: 500 };
-        botResponseText = `Okay so we have ${updatedUserContext.currentPhotographyType || 'photography'} with a budget under £500.`;
-        setTimeout(() => handleUserMessage('capture_location'), 100);
+        {
+          const { botResponseText: brt, contextUpdates, postAction } = handleSetBudgetUnder500({ userContext: updatedUserContext });
+          botResponseText = brt;
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+          if (postAction === 'capture_location') setTimeout(() => handleUserMessage('capture_location'), 100);
+        }
         break;
 
       case "ask_about_weddings":
-        updatedUserContext.currentPhotographyType = 'wedding';
-        botResponseText = "Perfect! Wedding photography it is. What's your name so I can personalise your search?";
-        updatedUserContext.awaitingName = true;
-        // Clear chips for text input
-        setChipActions([]);
+        {
+          const { botResponseText: brt, nextChipActions, contextUpdates } = handleAskAboutWeddings();
+          botResponseText = brt;
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+          setChipActions(nextChipActions || []); // Clear chips for text input
+        }
         break;
 
       case "ask_about_portraits":
-        updatedUserContext.currentPhotographyType = 'portrait';
-        botResponseText = `Perfect! Portrait photography it is. What's your name so I can personalize your search?`;
-        updatedUserContext.awaitingName = true;
-        // Clear chips for text input
-        setChipActions([]);
+        {
+          const { botResponseText: brt, nextChipActions, contextUpdates } = handleAskAboutPortraits();
+          botResponseText = brt;
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+          setChipActions(nextChipActions || []);
+        }
         break;
 
       case "ask_about_headshots":
-        updatedUserContext.currentPhotographyType = 'headshot';
-        botResponseText = `Perfect! Headshot photography it is. What's your name so I can personalize your search?`;
-        updatedUserContext.awaitingName = true;
-        // Clear chips for text input
-        setChipActions([]);
+        {
+          const { botResponseText: brt, nextChipActions, contextUpdates } = handleAskAboutHeadshots();
+          botResponseText = brt;
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+          setChipActions(nextChipActions || []);
+        }
         break;
 
       case "ask_about_commercial":
-        updatedUserContext.currentPhotographyType = 'commercial';
-        botResponseText = `Perfect! Commercial photography it is. Budgets can vary widely based on scope (usage rights, production, styling). Note: this does not include corporate or actors headshots — those are handled under Headshots. What's your name so I can personalize your search?`;
-        updatedUserContext.awaitingName = true;
-        // Clear chips for text input
-        setChipActions([]);
+        {
+          const { botResponseText: brt, nextChipActions, contextUpdates } = handleAskAboutCommercial();
+          botResponseText = brt;
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+          setChipActions(nextChipActions || []);
+        }
         break;
 
       case "ask_about_events":
-        updatedUserContext.currentPhotographyType = 'event';
-        botResponseText = `Perfect! Event photography it is. What's your name so I can personalize your search?`;
-        updatedUserContext.awaitingName = true;
-        // Clear chips for text input
-        setChipActions([]);
+        {
+          const { botResponseText: brt, nextChipActions, contextUpdates } = handleAskAboutEvents();
+          botResponseText = brt;
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+          setChipActions(nextChipActions || []);
+        }
         break;
 
       // Simplified inquire_pricing - more detailed logic can be added
@@ -729,50 +746,15 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
         break;
 
       case 'submit_budget':
-        // Extract budget from entities or text
-        if (relevantEntities.budget) {
-          const budgetInfo = relevantEntities.budget.parsed || {};
-          if (budgetInfo.min !== undefined && budgetInfo.max !== undefined) {
-            updatedUserContext.currentBudgetRange = { min: budgetInfo.min, max: budgetInfo.max };
-            botResponseText = `Perfect! Budget range £${budgetInfo.min}-£${budgetInfo.max} noted.`;
-          } else if (budgetInfo.exact !== undefined) {
-            updatedUserContext.currentBudgetRange = { min: Math.floor(budgetInfo.exact * 0.8), max: Math.ceil(budgetInfo.exact * 1.2) };
-            botResponseText = `Great! I'll work with a budget around £${budgetInfo.exact}.`;
-          } else if (budgetInfo.max !== undefined) {
-            updatedUserContext.currentBudgetRange = { min: 0, max: budgetInfo.max };
-            botResponseText = `Got it! Budget up to £${budgetInfo.max}.`;
-          } else if (budgetInfo.min !== undefined) {
-            updatedUserContext.currentBudgetRange = { min: budgetInfo.min, max: budgetInfo.min * 3 };
-            botResponseText = `Understood! Budget starting from £${budgetInfo.min}.`;
-          }
-        } else {
-          // Try to extract any number from the text
-          const numberMatch = userMessageText.match(/\d+/);
-          if (numberMatch) {
-            const amount = parseInt(numberMatch[0]);
-            updatedUserContext.currentBudgetRange = { min: Math.floor(amount * 0.8), max: Math.ceil(amount * 1.2) };
-            botResponseText = `Great! I'll work with a budget around £${amount}.`;
-          } else {
-            botResponseText = "Could you specify your budget? For example: £500-1000 or 'around £750'.";
-            break;
-          }
-        }
-
-        // Continue flow
-        if (!updatedUserContext.userName) {
-          updatedUserContext.awaitingName = true;
-          botResponseText += ` What's your name so I can personalise your search?`;
-        } else if (!updatedUserContext.currentLocation && !updatedUserContext.userLocation) {
-          botResponseText += ` Where are you looking for a photographer?`;
-        } else if (!updatedUserContext.userDate) {
-          botResponseText += ` When do you need the photographer?`;
-        } else if (!updatedUserContext.userEmail) {
-          updatedUserContext.awaitingEmail = true;
-          botResponseText += ` What's your email so I can send you the results?`;
-        } else {
-          // We have everything, trigger search
-          botResponseText += ` I have everything I need. Let me search for ${updatedUserContext.currentPhotographyType} photographers...`;
-          setTimeout(() => handleUserMessage('action:start_search'), 100);
+        {
+          const { botResponseText: brt, contextUpdates, postAction } = handleSubmitBudget({
+            userMessageText,
+            relevantEntities,
+            userContext: updatedUserContext,
+          });
+          botResponseText = brt;
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+          if (postAction === 'start_search') setTimeout(() => handleUserMessage('action:start_search'), 100);
         }
         break;
 

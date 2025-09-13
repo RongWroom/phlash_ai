@@ -1,0 +1,108 @@
+// src/services/chat/flowHandlers/dates.js
+
+// Capture date: simple prompt (chips are shown after location capture)
+export function handleCaptureDate() {
+  const botResponseText = "When do you need the photographer?";
+  return { botResponseText, nextChipActions: [], contextUpdates: {} };
+}
+
+// Submit date: set date and continue flow depending on missing info
+export function handleSubmitDate({ userMessageText, relevantEntities = {}, userContext }) {
+  const dateValue = relevantEntities.date || userMessageText.trim();
+  const contextUpdates = { userDate: dateValue };
+  let botResponseText = `Perfect — ${dateValue}.`;
+  let nextChipActions = [];
+  let postAction = null;
+
+  if (!userContext.userName) {
+    contextUpdates.awaitingName = true;
+    botResponseText += ` What's your name so I can personalize your search?`;
+  } else if (!userContext.currentLocation) {
+    botResponseText += ` What city or area are you looking for photographers in?`;
+  } else if (!userContext.userEmail) {
+    contextUpdates.awaitingEmail = true;
+    botResponseText += ` What's your email so I can send you the curated results?`;
+  } else {
+    botResponseText += ` I have everything I need. Let me search for ${userContext.currentPhotographyType} photographers...`;
+    postAction = 'start_search';
+  }
+
+  return { botResponseText, nextChipActions, contextUpdates, postAction };
+}
+
+// Date chip handlers
+export function handleSetDateThisWeekend({ userContext }) {
+  const contextUpdates = { userDate: 'This weekend' };
+  let botResponseText = `Perfect! This weekend it is.`;
+  let nextChipActions = [];
+  let postAction = null;
+
+  if (!userContext.userEmail) {
+    contextUpdates.awaitingEmail = true;
+    botResponseText += ` What's your email so I can send you the curated results?`;
+    nextChipActions = [];
+  } else {
+    botResponseText += ` I have everything I need. Let me search for ${userContext.currentPhotographyType} photographers...`;
+    postAction = 'start_search';
+  }
+
+  return { botResponseText, nextChipActions, contextUpdates, postAction };
+}
+
+export function handleSetDateNextWeekend({ userContext }) {
+  const contextUpdates = { userDate: 'Next weekend' };
+  let botResponseText = `Great! Next weekend works perfectly.`;
+  let nextChipActions = [];
+  let postAction = null;
+
+  if (!userContext.userEmail) {
+    contextUpdates.awaitingEmail = true;
+    botResponseText += ` What's your email so I can send you the curated results?`;
+    nextChipActions = [];
+  } else {
+    botResponseText += ` I have everything I need. Let me search for ${userContext.currentPhotographyType} photographers...`;
+    postAction = 'start_search';
+  }
+
+  return { botResponseText, nextChipActions, contextUpdates, postAction };
+}
+
+export function handleSetDateNextMonth({ userContext }) {
+  const nextMonth = new Date();
+  nextMonth.setMonth(nextMonth.getMonth() + 1);
+  const monthName = nextMonth.toLocaleDateString('en-GB', { month: 'long' });
+
+  const contextUpdates = { userDate: `Next month (${monthName})` };
+  let botResponseText = `Excellent! ${monthName} gives us plenty of options.`;
+  let nextChipActions = [];
+  let postAction = null;
+
+  if (!userContext.userEmail) {
+    contextUpdates.awaitingEmail = true;
+    botResponseText += ` What's your email so I can send you the curated results?`;
+    nextChipActions = [];
+  } else {
+    botResponseText += ` I have everything I need. Let me search for ${userContext.currentPhotographyType} photographers...`;
+    postAction = 'start_search';
+  }
+
+  return { botResponseText, nextChipActions, contextUpdates, postAction };
+}
+
+export function handleSetDateFlexible({ userContext }) {
+  const contextUpdates = { userDate: 'Flexible timing' };
+  let botResponseText = `Perfect! Flexible timing gives us the best selection.`;
+  let nextChipActions = [];
+  let postAction = null;
+
+  if (!userContext.userEmail) {
+    contextUpdates.awaitingEmail = true;
+    botResponseText += ` What's your email so I can send you the curated results?`;
+    nextChipActions = [];
+  } else {
+    botResponseText += ` I have everything I need. Let me search for ${userContext.currentPhotographyType} photographers...`;
+    postAction = 'start_search';
+  }
+
+  return { botResponseText, nextChipActions, contextUpdates, postAction };
+}
