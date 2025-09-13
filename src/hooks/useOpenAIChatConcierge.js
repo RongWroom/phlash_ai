@@ -158,6 +158,74 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     return `${currencyObj.symbol}${amount.toFixed(2)}`;
   }, []);
 
+  // --- Type-aware budget helpers (UK-focused) ---
+  const getBudgetChipsForType = useCallback((type) => {
+    const t = (type || '').toLowerCase();
+    // Each chip maps to existing budget handlers to avoid adding new action types
+    const chip = (id, label, action) => ({ id, label, action, type: 'send_action', priority: 'primary' });
+
+    switch (t) {
+      case 'portrait':
+        // Portrait sessions often lower; start with low brackets
+        return [
+          chip('budget_under_100', 'Under £100', 'set_budget_under_100'),
+          chip('budget_under_250', 'Under £250', 'set_budget_under_250'),
+          chip('budget_under_500', 'Under £500', 'set_budget_under_500'),
+          { id: 'budget_500_1000', label: '£500-1000', action: 'set_budget_500_1000', type: 'send_action', priority: 'secondary' },
+        ];
+      case 'headshot':
+        // Headshots typically under £500 per person; keep similar to portraits
+        return [
+          chip('budget_under_500', 'Under £500', 'set_budget_under_500'),
+          chip('budget_500_1000', '£500-1000', 'set_budget_500_1000'),
+          chip('budget_1000_2000', '£1000-2000', 'set_budget_1000_2000'),
+          chip('budget_2000_5000', '£2000-5000', 'set_budget_2000_5000'),
+        ];
+      case 'event':
+        // Events commonly £500-£1500+ depending on duration
+        return [
+          chip('budget_500_1000', '£500-1000', 'set_budget_500_1000'),
+          chip('budget_1000_2000', '£1000-2000', 'set_budget_1000_2000'),
+          chip('budget_2000_5000', '£2000-5000', 'set_budget_2000_5000'),
+          { id: 'budget_5000_plus', label: '£5000+', action: 'set_budget_5000_plus', type: 'send_action', priority: 'secondary' },
+        ];
+      case 'commercial':
+        // Commercial often higher; still expose a wide range
+        return [
+          chip('budget_1000_2000', '£1000-2000', 'set_budget_1000_2000'),
+          chip('budget_2000_5000', '£2000-5000', 'set_budget_2000_5000'),
+          { id: 'budget_5000_plus', label: '£5000+', action: 'set_budget_5000_plus', type: 'send_action', priority: 'secondary' },
+          chip('budget_500_1000', '£500-1000', 'set_budget_500_1000'),
+        ];
+      case 'wedding':
+      default:
+        // Keep existing wedding-centric defaults
+        return [
+          chip('budget_500_1000', '£500-1000', 'set_budget_500_1000'),
+          chip('budget_1000_2000', '£1000-2000', 'set_budget_1000_2000'),
+          chip('budget_2000_5000', '£2000-5000', 'set_budget_2000_5000'),
+          { id: 'budget_5000_plus', label: '£5000+', action: 'set_budget_5000_plus', type: 'send_action', priority: 'secondary' },
+        ];
+    }
+  }, []);
+
+  const getDefaultBudgetRangeForType = useCallback((type) => {
+    const t = (type || '').toLowerCase();
+    switch (t) {
+      case 'portrait':
+        return { min: 100, max: 500 };
+      case 'headshot':
+        return { min: 150, max: 300 };
+      case 'event':
+        return { min: 500, max: 1500 };
+      case 'commercial':
+        return { min: 800, max: 1500 };
+      case 'wedding':
+      default:
+        return { min: 1000, max: 2000 };
+    }
+  }, []);
+
   const processNaturalLanguage = useCallback(async (text) => {
     console.log('[DEBUG] processNaturalLanguage called with:', text);
     // Check for explicit action syntax first
@@ -599,12 +667,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
         updatedUserContext.awaitingName = false;
         botResponseText = `Nice to meet you, ${updatedUserContext.userName}! What's your budget for this ${updatedUserContext.currentPhotographyType} project?`;
         // Show budget chips
-        setChipActions([
-          { id: 'budget_500_1000', label: '£500-1000', action: 'set_budget_500_1000', type: 'send_action', priority: 'primary' },
-          { id: 'budget_1000_2000', label: '£1000-2000', action: 'set_budget_1000_2000', type: 'send_action', priority: 'primary' },
-          { id: 'budget_2000_5000', label: '£2000-5000', action: 'set_budget_2000_5000', type: 'send_action', priority: 'primary' },
-          { id: 'budget_5000_plus', label: '£5000+', action: 'set_budget_5000_plus', type: 'send_action', priority: 'secondary' },
-        ]);
+        setChipActions(getBudgetChipsForType(updatedUserContext.currentPhotographyType));
         break;
 
       case 'submit_email':
@@ -784,6 +847,19 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
         botResponseText += `\n\nWhat type of photography are you interested in?\n[Weddings](action:ask_about_weddings) | [Portraits](action:ask_about_portraits) | [Headshots](action:ask_about_headshots)`;
         break;
 
+      case 'set_budget_under_100':
+        updatedUserContext.currentBudgetRange = { min: 0, max: 100 };
+        botResponseText = `Okay so we have ${updatedUserContext.currentPhotographyType || 'photography'} with a budget under £100.`;
+        // Trigger location capture to ask for city and set chips centrally
+        setTimeout(() => handleUserMessage('capture_location'), 100);
+        break;
+
+      case 'set_budget_under_250':
+        updatedUserContext.currentBudgetRange = { min: 0, max: 250 };
+        botResponseText = `Okay so we have ${updatedUserContext.currentPhotographyType || 'photography'} with a budget under £250.`;
+        setTimeout(() => handleUserMessage('capture_location'), 100);
+        break;
+
       case 'set_budget_500_1000':
         updatedUserContext.currentBudgetRange = { min: 500, max: 1000 };
         botResponseText = `Okay so we have ${updatedUserContext.currentPhotographyType || 'photography'} with a budget of roughly £500-£1000.`;
@@ -931,7 +1007,8 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
       case 'start_search':
         // Trigger photographer search
         const searchLocation = updatedUserContext.currentLocation || updatedUserContext.userLocation || 'your area';
-        botResponseText = `Searching for ${updatedUserContext.currentPhotographyType} photographers in ${searchLocation} within £${updatedUserContext.currentBudgetRange?.min || 500}-£${updatedUserContext.currentBudgetRange?.max || 2000} budget...`;
+        const effectiveBudget = updatedUserContext.currentBudgetRange || getDefaultBudgetRangeForType(updatedUserContext.currentPhotographyType || 'wedding');
+        botResponseText = `Searching for ${updatedUserContext.currentPhotographyType} photographers in ${searchLocation} within £${effectiveBudget.min}-£${effectiveBudget.max} budget...`;
 
         // Simulate search and show results
         setTimeout(async () => {
@@ -1098,12 +1175,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
       !updatedUserContext.userEmail && updatedUserContext.userName) {
       // Show budget chips when we need budget and we're not in location/date capture mode or awaiting email
       console.log('[DEBUG] Overriding with budget chips');
-      setChipActions([
-        { id: 'budget_500_1000', label: '£500-1000', action: 'set_budget_500_1000', type: 'send_action', priority: 'primary' },
-        { id: 'budget_1000_2000', label: '£1000-2000', action: 'set_budget_1000_2000', type: 'send_action', priority: 'primary' },
-        { id: 'budget_2000_5000', label: '£2000-5000', action: 'set_budget_2000_5000', type: 'send_action', priority: 'primary' },
-        { id: 'budget_5000_plus', label: '£5000+', action: 'set_budget_5000_plus', type: 'send_action', priority: 'secondary' },
-      ]);
+      setChipActions(getBudgetChipsForType(updatedUserContext.currentPhotographyType));
     } else if (identifiedIntent !== 'capture_location' && identifiedIntent !== 'submit_location') {
       // For fallback flows, try to extract inline actions so the ChipBar stays in sync
       // But don't override city chips that were already set
@@ -1119,7 +1191,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     setUserContext(updatedUserContext);
     setIsLoading(false);
     setIsThinking(false);
-  }, [isLoading, userContext, addMessage, processNaturalLanguage, generateGreetingResponse, formatPrice, onPhotographyRequest, setWorkflowState, extractActionsFromMarkdown, lastSearchResults, messages, generateCityChips, generateDateChips]);
+  }, [isLoading, userContext, addMessage, processNaturalLanguage, generateGreetingResponse, formatPrice, onPhotographyRequest, setWorkflowState, extractActionsFromMarkdown, lastSearchResults, messages, generateCityChips, generateDateChips, getBudgetChipsForType, getDefaultBudgetRangeForType]);
 
   const initializeConversationIfNeeded = useCallback(async () => {
     setInitializationError(null);
