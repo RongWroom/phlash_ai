@@ -9,14 +9,7 @@ import { contextManager } from '../services/contextManager';
 import { intentRecognition } from '../services/intentRecognition';
 
 // --- Constants from bot-logic.md ---
-const DEFAULT_CURRENCY = { code: 'GBP', symbol: '£', name: 'British Pound' }; // Assuming UK-centric as per existing budget logic
-const SUPPORTED_CURRENCIES = [
-  { code: "USD", symbol: "$", names: ["usd", "dollar", "dollars"], name: "US Dollar" },
-  { code: "GBP", symbol: "£", names: ["gbp", "pound", "pounds", "quid"], name: "British Pound" },
-  { code: "EUR", symbol: "€", names: ["eur", "euro", "euros"], name: "Euro" },
-  { code: "CAD", symbol: "C$", names: ["cad", "canadian dollar", "canadian dollars"], name: "Canadian Dollar" },
-  { code: "AUD", symbol: "A$", names: ["aud", "australian dollar", "australian dollars"], name: "Australian Dollar" },
-];
+const DEFAULT_CURRENCY = { code: 'GBP', symbol: '£', name: 'British Pound' }; // Fixed to GBP for now
 
 // Map plural intent labels to singular internal keys
 const NORMALIZE_TYPE = (t) => {
@@ -33,8 +26,7 @@ const NORMALIZE_TYPE = (t) => {
 // (No direct package mapping; we use pricingKnowledgeBase for realistic baselines)
 
 
-// Using a free API endpoint. Replace with a production-ready solution with API key management.
-const EXCHANGE_RATES_API_ENDPOINT = 'https://api.exchangerate-api.com/v4/latest/EUR';
+// Currency exchange disabled for now
 
 // Configure existing API client for OpenAI backend calls
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
@@ -64,13 +56,17 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     currentPhotographyType: null,
     currentBudgetRange: null,
     userName: null,
-    hasAskedAboutCurrency: false,
+    userLocation: null,
+    userDate: null,
+    hasAskedAboutCurrency: true,
+    userEmail: null,
+    awaitingEmail: false,
     lastBotMessageId: null,
     intentHistory: [],
     sessionId: null,
     lastBotQuestion: null, // Track last question for context-aware intent recognition
   });
-  const [exchangeRates, setExchangeRates] = useState({});
+  // Currency exchange disabled for now
 
   const addMessage = useCallback((role, content, messageId = uuidv4()) => {
     if (!content || (typeof content !== 'string' && typeof content !== 'object') || (typeof content === 'string' && !content.trim())) {
@@ -115,18 +111,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     return actions;
   }, []);
 
-  const fetchExchangeRates = useCallback(async () => {
-    try {
-      const response = await axios.get(EXCHANGE_RATES_API_ENDPOINT);
-      setExchangeRates(response.data.rates);
-      console.log('Exchange rates fetched:', response.data.rates);
-    } catch (err) {
-      console.error('Failed to fetch exchange rates:', err);
-      setError('Could not load currency exchange rates. Prices might be shown in USD.');
-      // Fallback to USD if rates can't be fetched, or handle more gracefully
-      setExchangeRates({ USD: 1.0 });
-    }
-  }, []);
+  // No exchange rates fetching
 
   // Initialize VIP Concierge Orchestrator session and Context Manager
   useEffect(() => {
@@ -162,100 +147,190 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     };
 
     initializeSession();
-    fetchExchangeRates();
-  }, [fetchExchangeRates, userContext.preferredCurrency.code]);
+  }, [userContext.preferredCurrency.code]);
 
-  const getCurrencyDetails = useCallback((currencyCodeOrName) => {
-    const code = currencyCodeOrName.toUpperCase();
-    const nameLower = currencyCodeOrName.toLowerCase();
-    return SUPPORTED_CURRENCIES.find(c => c.code === code || c.names.includes(nameLower) || c.name.toLowerCase() === nameLower) || DEFAULT_CURRENCY;
-  }, []);
+  // Conversion disabled — always show GBP amounts
 
-  const convertPrice = useCallback((amountInUsd, targetCurrencyCode, rates) => {
-    if (!rates || !rates[targetCurrencyCode] || !rates[DEFAULT_CURRENCY.code]) {
-      // If rates for target or base (USD) are not available, return original amount or handle error
-      // For simplicity, if target is USD and USD rate is available, or if rates are missing, show USD price
-      if (targetCurrencyCode === 'USD' && rates['USD']) return amountInUsd;
-      console.warn(`Exchange rate for ${targetCurrencyCode} or USD not found. Defaulting to USD amount.`);
-      return amountInUsd; // Or throw an error, or return null
-    }
-    // Convert amount from USD to target currency
-    // Assumes 'rates' are relative to USD (e.g., 1 USD = X TARGET_CURRENCY)
-    const rate = rates[targetCurrencyCode];
-    return amountInUsd * rate;
-  }, []);
-
-  // Convert amount in GBP to user's preferred currency using USD-based FX rates
-  const convertFromGBP = useCallback((amountInGbp, targetCurrencyCode, rates) => {
-    if (targetCurrencyCode === 'GBP') return amountInGbp;
-    if (!rates || !rates['GBP'] || !rates[targetCurrencyCode]) {
-      console.warn(`FX missing for GBP or ${targetCurrencyCode}. Returning GBP amount.`);
-      return amountInGbp;
-    }
-    const usdAmount = amountInGbp / rates['GBP'];
-    return convertPrice(usdAmount, targetCurrencyCode, rates);
-  }, [convertPrice]);
-
-  const formatPrice = useCallback((amount, currencyObj) => {
+  const formatPrice = useCallback((amount, currencyObj = DEFAULT_CURRENCY) => {
     if (typeof amount !== 'number' || !currencyObj || !currencyObj.symbol) {
       return 'Price unavailable';
     }
     return `${currencyObj.symbol}${amount.toFixed(2)}`;
   }, []);
 
-  const processNaturalLanguage = useCallback(async (text, currentContext) => {
-    // Use enhanced intent recognition
-    const intentResult = intentRecognition.classifyIntent(text, {
-      hasActiveConversation: true,
-      lastBotQuestion: currentContext.lastBotQuestion
-    });
+  const processNaturalLanguage = useCallback(async (text) => {
+    console.log('[DEBUG] processNaturalLanguage called with:', text);
+    // Check for explicit action syntax first
+    if (text.startsWith('action:')) {
+      const actionName = text.substring('action:'.length);
+      console.log('[DEBUG] Found action: prefix, extracting:', actionName);
 
+      // Handle city selections (e.g., "select_city_leeds" -> "submit_location" with city entity)
+      console.log('[DEBUG] Checking if actionName starts with select_city_:', actionName, actionName.startsWith('select_city_'));
+      if (actionName.startsWith('select_city_')) {
+        const cityName = actionName.substring('select_city_'.length).replace(/_/g, ' ');
+        console.log('[DEBUG] City selection detected:', cityName);
+        return {
+          intent: 'submit_location',
+          entities: { location: { value: cityName } }
+        };
+      }
+
+      // Return the action name directly as the intent
+      return { intent: actionName, entities: {} };
+    }
+
+    // Handle city selections for non-action text (e.g., "select_city_leeds" -> "submit_location" with city entity)
+    console.log('[DEBUG] Checking if text starts with select_city_:', text, text.startsWith('select_city_'));
+    if (text.startsWith('select_city_')) {
+      const cityName = text.substring('select_city_'.length).replace(/_/g, ' ');
+      console.log('[DEBUG] City selection detected:', cityName);
+      return {
+        intent: 'submit_location',
+        entities: { location: { value: cityName } }
+      };
+    }
+
+    // Handle direct action names (e.g., "style_weddings", "set_budget_500_1000")
+    const actionMappings = {
+      'style_weddings': 'ask_about_weddings',
+      'style_portraits': 'ask_about_portraits',
+      'style_headshots': 'ask_about_headshots',
+      'style_events': 'ask_about_events',
+      'style_commercial': 'ask_about_commercial',
+      'set_budget_500_1000': 'set_budget_500_1000',
+      'set_budget_1000_2000': 'set_budget_1000_2000',
+      'set_budget_2000_5000': 'set_budget_2000_5000',
+      'set_budget_5000_plus': 'set_budget_5000_plus',
+      'set_budget_under_500': 'set_budget_under_500',
+      'capture_location': 'capture_location',
+      'submit_location': 'submit_location',
+    };
+
+    console.log('[DEBUG] Checking action mappings for:', text);
+    console.log('[DEBUG] actionMappings keys:', Object.keys(actionMappings));
+    if (actionMappings[text]) {
+      console.log('[DEBUG] Found mapping:', text, '->', actionMappings[text]);
+      return { intent: actionMappings[text], entities: {} };
+    }
+
+    console.log('[DEBUG] No mapping found, using intent recognition service');
+    // If not an action, use the intent recognition service
+    const recognizedIntent = intentRecognition.classifyIntent(text, messages);
+
+    // Map to our internal action intents
+    const intentMapping = {
+      'budget_statement': 'submit_budget',
+      'date_specification': 'submit_date',
+      'location_specification': 'submit_location',
+      'confirmation': 'confirmation',
+      'negation': 'negation',
+      'help_request': 'help_request',
+      'greeting': 'greeting',
+      'photography_inquiry': 'photography_inquiry'
+    };
+
+    const mappedIntent = intentMapping[recognizedIntent.intent] || recognizedIntent.intent;
+
+    // Also extract entities for later use
     const entities = intentRecognition.extractEntities(text);
 
-    // Update context manager with extracted information
-    if (currentContext.sessionId && Object.keys(entities).length > 0) {
-      const extractedInfo = {};
-
-      if (entities.photographyType) {
-        extractedInfo.photographyType = entities.photographyType.value;
-      }
-      if (entities.budget) {
-        extractedInfo.budget = entities.budget.parsed;
-      }
-      if (entities.date) {
-        extractedInfo.date = entities.date.value;
-      }
-      if (entities.location) {
-        extractedInfo.location = entities.location.value;
-      }
-
-      contextManager.updateExtractedInfo(currentContext.sessionId, extractedInfo);
-    }
-
-    return {
-      intent: intentResult.intent,
-      confidence: intentResult.confidence,
-      entities
-    };
-  }, []);
+    return { intent: mappedIntent, entities };
+  }, [messages]);
 
   const generateGreetingResponse = useCallback((currentContext) => {
-    let greeting = "Hello! I'm Phlash, your AI assistant. How can I help you with your photography needs today?";
-    if (!currentContext.hasAskedAboutCurrency) {
-      greeting += `\n\nI can display prices in different currencies. Your current default is **${currentContext.preferredCurrency.code} (${currentContext.preferredCurrency.symbol})**.`;
-      greeting += `\nWould you like to [Change Currency](action:set_currency)?`;
-    }
-    greeting += `\n\nWhat type of photography are you interested in?\n[Weddings](action:ask_about_weddings) | [Portraits](action:ask_about_portraits) | [Headshots](action:ask_about_headshots) | [Events](action:ask_about_events) | [Commercial](action:ask_about_commercial)`;
+    let greeting = "Hello, I’m Phlash — your dedicated photography concierge.";
+    greeting += `\n\nHere’s how we’ll proceed:`;
+    greeting += `\n- Share a few details: preferred style, budget, and date.`;
+    greeting += `\n- I’ll immediately surface a couple of strong options.`;
+    greeting += `\n- I’ll follow up with a curated shortlist by email so you can compare and book with confidence.`;
+    greeting += `\n\nPlease choose a photography style below to begin.`;
     return greeting;
   }, []);
 
-  const generateCurrencySelectionOptions = useCallback(() => {
-    let options = `No problem! Which currency would you prefer?`;
-    SUPPORTED_CURRENCIES.forEach((c) => {
-      options += `\n[${c.code} (${c.symbol})](${c.code === userContext.preferredCurrency.code ? 'action:set_currency_current' : `action:set_currency_${c.code.toLowerCase()}`})`;
+  const generateCityChips = useCallback((userLocation = null) => {
+    const popularUKCities = [
+      'London', 'Manchester', 'Birmingham', 'Leeds', 'Liverpool', 'Newcastle',
+      'Sheffield', 'Bristol', 'Nottingham', 'Leicester', 'Coventry', 'Bradford',
+      'Hull', 'Cardiff', 'Swansea', 'Newport', 'Stoke-on-Trent', 'Wolverhampton',
+      'Plymouth', 'Derby', 'Brighton', 'Southampton', 'Reading', 'Dudley',
+      'Walsall', 'Rotherham', 'Preston', 'Middlesbrough', 'Oxford', 'Portsmouth'
+    ];
+
+    // Always include user's location if provided
+    let selectedCities = userLocation ? [userLocation] : [];
+
+    // Add 4-5 random popular cities (excluding user's location if it's in the list)
+    const availableCities = popularUKCities.filter(city =>
+      !selectedCities.includes(city) && city !== userLocation
+    );
+
+    // Randomly select 4-5 cities
+    const numToSelect = Math.min(5, availableCities.length);
+    const shuffled = [...availableCities].sort(() => 0.5 - Math.random());
+    selectedCities = [...selectedCities, ...shuffled.slice(0, numToSelect)];
+
+    // Shuffle the final list
+    selectedCities.sort(() => 0.5 - Math.random());
+
+    return selectedCities.map(city => ({
+      id: `city_${city.toLowerCase().replace(/\s+/g, '_')}`,
+      label: city,
+      action: `action:select_city_${city.toLowerCase().replace(/\s+/g, '_')}`,
+      type: 'send_action',
+      priority: 'primary'
+    }));
+  }, []);
+
+  // Generate date chips for common time options
+  const generateDateChips = useCallback(() => {
+    const today = new Date();
+    const dateOptions = [];
+
+    // This weekend (Saturday)
+    const thisWeekend = new Date(today);
+    const daysUntilSaturday = (6 - today.getDay()) % 7;
+    thisWeekend.setDate(today.getDate() + (daysUntilSaturday === 0 ? 7 : daysUntilSaturday));
+    dateOptions.push({
+      id: 'date_this_weekend',
+      label: 'This Weekend',
+      action: `action:set_date_this_weekend`,
+      type: 'send_action',
+      priority: 'primary'
     });
-    return options;
-  }, [userContext.preferredCurrency.code]);
+
+    // Next weekend
+    dateOptions.push({
+      id: 'date_next_weekend',
+      label: 'Next Weekend',
+      action: `action:set_date_next_weekend`,
+      type: 'send_action',
+      priority: 'primary'
+    });
+
+    // Next month
+    const nextMonth = new Date(today);
+    nextMonth.setMonth(today.getMonth() + 1);
+    const monthName = nextMonth.toLocaleDateString('en-GB', { month: 'long' });
+    dateOptions.push({
+      id: 'date_next_month',
+      label: `Next Month (${monthName})`,
+      action: `action:set_date_next_month`,
+      type: 'send_action',
+      priority: 'primary'
+    });
+
+    // Flexible
+    dateOptions.push({
+      id: 'date_flexible',
+      label: 'I\'m Flexible',
+      action: `action:set_date_flexible`,
+      type: 'send_action',
+      priority: 'secondary'
+    });
+
+    return dateOptions;
+  }, []);
 
   const resetConversation = useCallback(() => {
     setMessages([]);
@@ -264,7 +339,11 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
       currentPhotographyType: null,
       currentBudgetRange: null,
       userName: null,
-      hasAskedAboutCurrency: false,
+      userLocation: null,
+      userDate: null,
+      hasAskedAboutCurrency: true,
+      userEmail: null,
+      awaitingEmail: false,
       lastBotMessageId: null,
       intentHistory: [],
     });
@@ -272,8 +351,9 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     setError(null);
     setInitializationError(null);
     setSuggestionBubbles([]);
-    fetchExchangeRates(); // Refetch rates on reset
-  }, [fetchExchangeRates]);
+  }, []);
+
+  // Check if we have all required information for search
 
   // Main message handling logic with VIP Orchestrator integration
   const handleUserMessage = useCallback(async (userMessageText) => {
@@ -285,7 +365,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     const userMessageId = uuidv4();
 
     // Don't display internal action messages in chat
-    if (!userMessageText.startsWith('action:')) {
+    if (!userMessageText.startsWith('action:') && !userMessageText.startsWith('capture_') && !userMessageText.startsWith('submit_')) {
       addMessage('user', userMessageText, userMessageId);
     }
 
@@ -294,8 +374,46 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     let relevantEntities = {};
     let updatedUserContext = { ...userContext };
 
-    // Use VIP Orchestrator for complex workflows
-    if (sessionRef.current && userContext.sessionId) {
+    // Determine if this is a local action we should handle client-side (skip orchestrator)
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const normalized = userMessageText.trim().toLowerCase();
+
+    let isLocalIntent = false;
+
+    // Check photography style selections first - these should ALWAYS be local
+    if (normalized.startsWith('action:ask_about_')) {
+      isLocalIntent = true;
+    }
+    // Check other local actions
+    else if (normalized.includes('action:set_currency_') ||
+      normalized.startsWith('action:set_budget_') ||
+      normalized.startsWith('action:set_date_') ||
+      normalized.startsWith('action:suggestion_') ||
+      normalized.startsWith('action:select_city_') ||
+      normalized === 'capture_location' ||
+      normalized === 'submit_location') {
+      isLocalIntent = true;
+    }
+    // Handle contextual inputs
+    else if ((updatedUserContext.awaitingEmail && emailRegex.test(normalized)) ||
+      (updatedUserContext.awaitingName && normalized.length > 0 && !normalized.startsWith('action:')) ||
+      (!normalized.startsWith('action:') && normalized.length > 0 && normalized.length < 50)) {
+      isLocalIntent = true;
+    }
+
+    console.log('[DEBUG] isLocalIntent check:', {
+      userMessageText,
+      normalized,
+      isLocalIntent,
+      askAboutMatch: normalized.startsWith('action:ask_about_'),
+      awaitingEmail: updatedUserContext.awaitingEmail,
+      awaitingName: updatedUserContext.awaitingName
+    });
+
+    // Send to orchestrator for all non-local intents, even during discovery
+    // The orchestrator will handle the discovery flow progressively
+    console.log('[DEBUG] About to check orchestrator:', { sessionRef: !!sessionRef.current, sessionId: !!userContext.sessionId, isLocalIntent });
+    if (sessionRef.current && userContext.sessionId && !isLocalIntent) {
       try {
         // Get optimized context from context manager
         const optimizedContext = contextManager.getOptimizedContext(userContext.sessionId);
@@ -305,7 +423,6 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
           userMessageText,
           {
             currency: userContext.preferredCurrency.code,
-            exchangeRates,
             timestamp: new Date(),
             conversationContext: optimizedContext
           }
@@ -320,13 +437,13 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
           // Handle orchestrator response - now normalized with text and actions
           const response = orchestratorResponse.response;
 
-          // Always update chips from actions
+          // Always update chips from actions - no premature email chip
           if (response.actions && Array.isArray(response.actions)) {
             setChipActions(response.actions);
             setSuggestionBubbles(response.actions.map(a => a.label)); // temporary for backward UI
           } else {
             setChipActions([]);
-            setSuggestionBubbles([]); // Clear chips if no actions
+            setSuggestionBubbles([]);
           }
 
           switch (response.responseType || response.type) {
@@ -433,20 +550,37 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
         }
       } catch (err) {
         console.error('Orchestrator error:', err);
+        console.log('[DEBUG] Orchestrator failed, falling back to local logic');
         // Fall back to existing logic if orchestrator fails
       }
     }
 
     // Fallback to existing simple logic for basic interactions or if orchestrator not available
 
-    if (userMessageText.startsWith("action:")) {
-      const actionParts = userMessageText.split(":");
-      identifiedIntent = actionParts[1];
-      if (actionParts.length > 2) relevantEntities.value = actionParts[2]; // e.g. action:set_currency_gbp -> value not needed, action:select_package_wedding_basic -> value = wedding_basic
-    } else {
-      const { intent, entities } = await processNaturalLanguage(userMessageText, updatedUserContext);
-      identifiedIntent = intent;
-      relevantEntities = entities;
+    if (!identifiedIntent) {
+      // Check for name input when awaiting name
+      if (updatedUserContext.awaitingName && userMessageText.trim().length > 0) {
+        identifiedIntent = 'submit_name';
+        updatedUserContext.userName = userMessageText.trim();
+        relevantEntities = { name: { value: userMessageText.trim() } };
+      }
+      // Check for email input when awaiting email
+      else if (updatedUserContext.awaitingEmail) {
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (emailRegex.test(userMessageText.trim())) {
+          identifiedIntent = 'submit_email';
+          updatedUserContext.userEmail = userMessageText.trim();
+          relevantEntities = { email: { value: userMessageText.trim() } };
+        }
+      } else {
+        // Use the new processNaturalLanguage function to handle both action: prefixed and direct action names
+        console.log('[DEBUG] Calling processNaturalLanguage with:', userMessageText);
+        const intentResult = await processNaturalLanguage(userMessageText);
+        if (intentResult) {
+          identifiedIntent = intentResult.intent;
+          relevantEntities = { ...relevantEntities, ...intentResult.entities };
+        }
+      }
     }
 
     updatedUserContext.intentHistory.push(identifiedIntent);
@@ -456,44 +590,270 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
       case "greeting":
         botResponseText = generateGreetingResponse(updatedUserContext);
         break;
-      case "set_currency":
-        if (relevantEntities.currencyCode) {
-          updatedUserContext.preferredCurrency = getCurrencyDetails(relevantEntities.currencyCode);
-          botResponseText = `Understood! I've set your preferred currency to **${updatedUserContext.preferredCurrency.code} (${updatedUserContext.preferredCurrency.symbol})**.`;
-          updatedUserContext.hasAskedAboutCurrency = true;
-          botResponseText += `\n\nWhat can I help you with next? You can ask about [Weddings](action:ask_about_weddings), [Portraits](action:ask_about_portraits), or other services.`;
-        } else {
-          botResponseText = generateCurrencySelectionOptions();
+      case 'capture_email':
+        updatedUserContext.awaitingEmail = true;
+        botResponseText = "Great — I can email you the curated results. What's the best email to use?";
+        break;
+      case 'submit_name':
+        updatedUserContext.userName = relevantEntities?.name?.value || userMessageText.trim();
+        updatedUserContext.awaitingName = false;
+        botResponseText = `Nice to meet you, ${updatedUserContext.userName}! What's your budget for this ${updatedUserContext.currentPhotographyType} project?`;
+        // Show budget chips
+        setChipActions([
+          { id: 'budget_500_1000', label: '£500-1000', action: 'set_budget_500_1000', type: 'send_action', priority: 'primary' },
+          { id: 'budget_1000_2000', label: '£1000-2000', action: 'set_budget_1000_2000', type: 'send_action', priority: 'primary' },
+          { id: 'budget_2000_5000', label: '£2000-5000', action: 'set_budget_2000_5000', type: 'send_action', priority: 'primary' },
+          { id: 'budget_5000_plus', label: '£5000+', action: 'set_budget_5000_plus', type: 'send_action', priority: 'secondary' },
+        ]);
+        break;
+
+      case 'submit_email':
+        updatedUserContext.userEmail = relevantEntities?.email?.value || userMessageText.trim();
+        updatedUserContext.awaitingEmail = false;
+        const userName = updatedUserContext.userName ? `, ${updatedUserContext.userName}` : '';
+        botResponseText = `Perfect${userName}! I have everything I need. Let me search for ${updatedUserContext.currentPhotographyType} photographers in ${updatedUserContext.userLocation} within your budget...`;
+        // Trigger search after a brief delay
+        setTimeout(() => handleUserMessage('action:start_search'), 100);
+        break;
+      case 'capture_name':
+        botResponseText = "What's your name so I can personalize your search?";
+        // Check if this is a name submission (contextual)
+        // Accept name if we're waiting for it OR if the last bot message asked for a name
+        const lastBotMessage = messages.filter(m => m.role === 'assistant').pop();
+        const isAskingForName = lastBotMessage && (
+          lastBotMessage.content.toLowerCase().includes("what's your name") ||
+          lastBotMessage.content.toLowerCase().includes("what is your name") ||
+          lastBotMessage.content.toLowerCase().includes("may i have your name") ||
+          lastBotMessage.content.toLowerCase().includes("can i get your name") ||
+          lastBotMessage.content.toLowerCase().includes("personalise") ||
+          lastBotMessage.content.toLowerCase().includes("personalize")
+        );
+
+        if ((updatedUserContext.awaitingName || isAskingForName) &&
+          userMessageText &&
+          !userMessageText.includes('@') &&
+          !userMessageText.includes('action:') &&
+          userMessageText.length < 50) {  // Names are typically short
+          // Extract just the name part if there's extra text
+          const nameMatch = userMessageText.match(/(?:my name is |i'm |i am |call me |it's |^)([A-Z][a-z]+(\s+[A-Z][a-z]+)*)/i);
+          updatedUserContext.userName = nameMatch ? nameMatch[1].trim() : userMessageText.trim();
+          updatedUserContext.awaitingName = false;
+          identifiedIntent = 'submit_name';
         }
         break;
-      case "set_currency_current":
-        botResponseText = `Your currency is already set to **${updatedUserContext.preferredCurrency.code} (${updatedUserContext.preferredCurrency.symbol})**.`;
-        botResponseText += `\n\nHow can I assist you further? e.g. [Wedding Photography](action:ask_about_weddings)`;
+
+      case 'capture_location':
+        botResponseText = "What city or area are you looking for photographers in?";
+        // Generate city chips with popular UK cities
+        const cityChips = generateCityChips();
+        setChipActions(cityChips);
         break;
+
+      case 'submit_location':
+        console.log('[DEBUG] Processing location:', userMessageText, 'entities:', relevantEntities);
+        // Check if location is in entities (from city chip selection) or extract from text
+        let location;
+        if (relevantEntities.location && relevantEntities.location.value) {
+          location = relevantEntities.location.value;
+        } else {
+          const locationMatch = userMessageText.match(/(?:in |at |near |around |^)([A-Z][a-z]+(\s+[A-Z][a-z]+)*)/i);
+          location = locationMatch ? locationMatch[1].trim() : userMessageText.trim();
+        }
+        console.log('[DEBUG] Extracted location:', location);
+        updatedUserContext.currentLocation = location;
+        updatedUserContext.userLocation = location; // Keep both for compatibility
+        botResponseText = `Great! ${location} it is.`;
+
+        if (!updatedUserContext.userDate) {
+          botResponseText += ` When do you need the photographer?`;
+          // Generate date chips
+          const dateChips = generateDateChips();
+          console.log('[DEBUG] Setting date chips:', dateChips);
+          setChipActions(dateChips);
+        } else if (!updatedUserContext.userEmail) {
+          updatedUserContext.awaitingEmail = true;
+          botResponseText += ` What's your email so I can send you the curated results?`;
+        } else {
+          // We have everything, trigger search
+          botResponseText += ` I have everything I need. Let me search for ${updatedUserContext.currentPhotographyType} photographers...`;
+          setTimeout(() => handleUserMessage('action:start_search'), 100);
+        }
+        break;
+
+      case 'capture_date':
+        botResponseText = "When do you need the photographer?";
+        break;
+
+      case 'submit_date':
+        updatedUserContext.userDate = relevantEntities.date || userMessageText.trim();
+        botResponseText = `Perfect — ${updatedUserContext.userDate}.`;
+
+        if (!updatedUserContext.userName) {
+          updatedUserContext.awaitingName = true;
+          botResponseText += ` What's your name so I can personalize your search?`;
+        } else if (!updatedUserContext.currentLocation) {
+          botResponseText += ` What city or area are you looking for photographers in?`;
+        } else if (!updatedUserContext.userEmail) {
+          updatedUserContext.awaitingEmail = true;
+          botResponseText += ` What's your email so I can send you the curated results?`;
+        } else {
+          // We have everything, trigger search
+          botResponseText += ` I have everything I need. Let me search for ${updatedUserContext.currentPhotographyType} photographers...`;
+          setTimeout(() => handleUserMessage('action:start_search'), 100);
+        }
+        break;
+
+      // Date chip handlers
+      case 'set_date_this_weekend':
+        updatedUserContext.userDate = 'This weekend';
+        botResponseText = `Perfect! This weekend it is.`;
+        // Continue flow - check what's missing next
+        if (!updatedUserContext.userEmail) {
+          updatedUserContext.awaitingEmail = true;
+          botResponseText += ` What's your email so I can send you the curated results?`;
+          // Clear chips for text input
+          setChipActions([]);
+        } else {
+          botResponseText += ` I have everything I need. Let me search for ${updatedUserContext.currentPhotographyType} photographers...`;
+          setTimeout(() => handleUserMessage('action:start_search'), 100);
+        }
+        break;
+
+      case 'set_date_next_weekend':
+        updatedUserContext.userDate = 'Next weekend';
+        botResponseText = `Great! Next weekend works perfectly.`;
+        if (!updatedUserContext.userEmail) {
+          updatedUserContext.awaitingEmail = true;
+          botResponseText += ` What's your email so I can send you the curated results?`;
+          // Clear chips for text input
+          setChipActions([]);
+        } else {
+          botResponseText += ` I have everything I need. Let me search for ${updatedUserContext.currentPhotographyType} photographers...`;
+          setTimeout(() => handleUserMessage('action:start_search'), 100);
+        }
+        break;
+
+      case 'set_date_next_month':
+        const nextMonth = new Date();
+        nextMonth.setMonth(nextMonth.getMonth() + 1);
+        const monthName = nextMonth.toLocaleDateString('en-GB', { month: 'long' });
+        updatedUserContext.userDate = `Next month (${monthName})`;
+        botResponseText = `Excellent! ${monthName} gives us plenty of options.`;
+        if (!updatedUserContext.userEmail) {
+          updatedUserContext.awaitingEmail = true;
+          botResponseText += ` What's your email so I can send you the curated results?`;
+          // Clear chips for text input
+          setChipActions([]);
+        } else {
+          botResponseText += ` I have everything I need. Let me search for ${updatedUserContext.currentPhotographyType} photographers...`;
+          setTimeout(() => handleUserMessage('action:start_search'), 100);
+        }
+        break;
+
+      case 'set_date_flexible':
+        updatedUserContext.userDate = 'Flexible timing';
+        botResponseText = `Perfect! Flexible timing gives us the best selection.`;
+        if (!updatedUserContext.userEmail) {
+          updatedUserContext.awaitingEmail = true;
+          botResponseText += ` What's your email so I can send you the curated results?`;
+          // Clear chips for text input
+          setChipActions([]);
+        } else {
+          botResponseText += ` I have everything I need. Let me search for ${updatedUserContext.currentPhotographyType} photographers...`;
+          setTimeout(() => handleUserMessage('action:start_search'), 100);
+        }
+        break;
+
+      case "set_currency":
+        // Currency switching is disabled for now
+        updatedUserContext.preferredCurrency = DEFAULT_CURRENCY;
+        updatedUserContext.hasAskedAboutCurrency = true;
+        botResponseText = `For now, prices are shown in GBP (£).`;
+        botResponseText += `\n\nWhat type of photography are you interested in?\n[Weddings](action:ask_about_weddings) | [Portraits](action:ask_about_portraits) | [Headshots](action:ask_about_headshots)`;
+        break;
+      case "set_currency_current":
       case "set_currency_usd":
       case "set_currency_gbp":
       case "set_currency_eur":
       case "set_currency_cad":
       case "set_currency_aud":
-        const newCurrencyCode = identifiedIntent.replace("set_currency_", "").toUpperCase();
-        updatedUserContext.preferredCurrency = getCurrencyDetails(newCurrencyCode);
-        botResponseText = `Excellent! All prices will now be shown in **${updatedUserContext.preferredCurrency.code} (${updatedUserContext.preferredCurrency.symbol})**.`;
+        // Force GBP and inform the user
+        updatedUserContext.preferredCurrency = DEFAULT_CURRENCY;
         updatedUserContext.hasAskedAboutCurrency = true;
+        botResponseText = `Currency selection isn't available right now — showing prices in GBP (£).`;
         botResponseText += `\n\nWhat type of photography are you interested in?\n[Weddings](action:ask_about_weddings) | [Portraits](action:ask_about_portraits) | [Headshots](action:ask_about_headshots)`;
         break;
 
-      case 'set_budget':
-        // Don't handle budget in fallback - let orchestrator handle it
-        // This prevents the repetitive confirmation messages
-        return;
+      case 'set_budget_500_1000':
+        updatedUserContext.currentBudgetRange = { min: 500, max: 1000 };
+        botResponseText = `Okay so we have ${updatedUserContext.currentPhotographyType || 'photography'} with a budget of roughly £500-£1000.`;
+        // Trigger location capture to ask for city and set chips centrally
+        setTimeout(() => handleUserMessage('capture_location'), 100);
+        break;
+
+      case 'set_budget_1000_2000':
+        updatedUserContext.currentBudgetRange = { min: 1000, max: 2000 };
+        botResponseText = `Okay so we have ${updatedUserContext.currentPhotographyType || 'photography'} with a budget of roughly £1000-£2000.`;
+        setTimeout(() => handleUserMessage('capture_location'), 100);
+        break;
+
+      case 'set_budget_2000_5000':
+        updatedUserContext.currentBudgetRange = { min: 2000, max: 5000 };
+        botResponseText = `Okay so we have ${updatedUserContext.currentPhotographyType || 'photography'} with a budget of roughly £2000-£5000.`;
+        setTimeout(() => handleUserMessage('capture_location'), 100);
+        break;
+
+      case 'set_budget_5000_plus':
+        updatedUserContext.currentBudgetRange = { min: 5000, max: null };
+        botResponseText = `Okay so we have ${updatedUserContext.currentPhotographyType || 'photography'} with a budget of £5000+.`;
+        setTimeout(() => handleUserMessage('capture_location'), 100);
+        break;
+
+      case 'set_budget_under_500':
+        updatedUserContext.currentBudgetRange = { min: 0, max: 500 };
+        botResponseText = `Okay so we have ${updatedUserContext.currentPhotographyType || 'photography'} with a budget under £500.`;
+        setTimeout(() => handleUserMessage('capture_location'), 100);
+        break;
 
       case "ask_about_weddings":
+        updatedUserContext.currentPhotographyType = 'wedding';
+        botResponseText = "Perfect! Wedding photography it is. What's your name so I can personalise your search?";
+        updatedUserContext.awaitingName = true;
+        // Clear chips for text input
+        setChipActions([]);
+        break;
+
       case "ask_about_portraits":
+        updatedUserContext.currentPhotographyType = 'portrait';
+        botResponseText = `Perfect! Portrait photography it is. What's your name so I can personalize your search?`;
+        updatedUserContext.awaitingName = true;
+        // Clear chips for text input
+        setChipActions([]);
+        break;
+
       case "ask_about_headshots":
+        updatedUserContext.currentPhotographyType = 'headshot';
+        botResponseText = `Perfect! Headshot photography it is. What's your name so I can personalize your search?`;
+        updatedUserContext.awaitingName = true;
+        // Clear chips for text input
+        setChipActions([]);
+        break;
+
       case "ask_about_commercial":
+        updatedUserContext.currentPhotographyType = 'commercial';
+        botResponseText = `Perfect! Commercial photography it is. What's your name so I can personalize your search?`;
+        updatedUserContext.awaitingName = true;
+        // Clear chips for text input
+        setChipActions([]);
+        break;
+
       case "ask_about_events":
-        // Don't process photography type selection in fallback - let orchestrator handle it
-        return;
+        updatedUserContext.currentPhotographyType = 'event';
+        botResponseText = `Perfect! Event photography it is. What's your name so I can personalize your search?`;
+        updatedUserContext.awaitingName = true;
+        // Clear chips for text input
+        setChipActions([]);
+        break;
 
       // Simplified inquire_pricing - more detailed logic can be added
       case "inquire_pricing":
@@ -502,8 +862,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
           const currentType = NORMALIZE_TYPE(currentTypeRaw);
           const example = getRepresentativeExample(currentType);
           if (example) {
-            const converted = convertFromGBP(example.priceGBP, updatedUserContext.preferredCurrency.code, exchangeRates);
-            const formatted = formatPrice(converted, updatedUserContext.preferredCurrency);
+            const formatted = formatPrice(example.priceGBP, DEFAULT_CURRENCY);
             botResponseText = `For ${currentType} services, a sensible starting point is ${example.description}, typically around ${formatted}.`;
             const baseline = formatBaselineForType(currentType);
             if (baseline) botResponseText += `\n\n${baseline}`;
@@ -518,6 +877,98 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
       case "request_custom_quote":
         botResponseText = `Absolutely! To provide you with a personalized quote, could you please tell me more about your needs? (e.g., event date, location, number of people, specific style). You can also [fill out our detailed quote form here](https://phlash.com/quote-form).`;
         // Here, you might transition to collecting specific data points or use the onPhotographyRequest callback
+        break;
+
+      case 'submit_budget':
+        // Extract budget from entities or text
+        if (relevantEntities.budget) {
+          const budgetInfo = relevantEntities.budget.parsed || {};
+          if (budgetInfo.min !== undefined && budgetInfo.max !== undefined) {
+            updatedUserContext.currentBudgetRange = { min: budgetInfo.min, max: budgetInfo.max };
+            botResponseText = `Perfect! Budget range £${budgetInfo.min}-£${budgetInfo.max} noted.`;
+          } else if (budgetInfo.exact !== undefined) {
+            updatedUserContext.currentBudgetRange = { min: Math.floor(budgetInfo.exact * 0.8), max: Math.ceil(budgetInfo.exact * 1.2) };
+            botResponseText = `Great! I'll work with a budget around £${budgetInfo.exact}.`;
+          } else if (budgetInfo.max !== undefined) {
+            updatedUserContext.currentBudgetRange = { min: 0, max: budgetInfo.max };
+            botResponseText = `Got it! Budget up to £${budgetInfo.max}.`;
+          } else if (budgetInfo.min !== undefined) {
+            updatedUserContext.currentBudgetRange = { min: budgetInfo.min, max: budgetInfo.min * 3 };
+            botResponseText = `Understood! Budget starting from £${budgetInfo.min}.`;
+          }
+        } else {
+          // Try to extract any number from the text
+          const numberMatch = userMessageText.match(/\d+/);
+          if (numberMatch) {
+            const amount = parseInt(numberMatch[0]);
+            updatedUserContext.currentBudgetRange = { min: Math.floor(amount * 0.8), max: Math.ceil(amount * 1.2) };
+            botResponseText = `Great! I'll work with a budget around £${amount}.`;
+          } else {
+            botResponseText = "Could you specify your budget? For example: £500-1000 or 'around £750'.";
+            break;
+          }
+        }
+
+        // Continue flow
+        if (!updatedUserContext.userName) {
+          updatedUserContext.awaitingName = true;
+          botResponseText += ` What's your name so I can personalise your search?`;
+        } else if (!updatedUserContext.currentLocation && !updatedUserContext.userLocation) {
+          botResponseText += ` Where are you looking for a photographer?`;
+        } else if (!updatedUserContext.userDate) {
+          botResponseText += ` When do you need the photographer?`;
+        } else if (!updatedUserContext.userEmail) {
+          updatedUserContext.awaitingEmail = true;
+          botResponseText += ` What's your email so I can send you the results?`;
+        } else {
+          // We have everything, trigger search
+          botResponseText += ` I have everything I need. Let me search for ${updatedUserContext.currentPhotographyType} photographers...`;
+          setTimeout(() => handleUserMessage('action:start_search'), 100);
+        }
+        break;
+
+      case 'action:start_search':
+      case 'start_search':
+        // Trigger photographer search
+        const searchLocation = updatedUserContext.currentLocation || updatedUserContext.userLocation || 'your area';
+        botResponseText = `Searching for ${updatedUserContext.currentPhotographyType} photographers in ${searchLocation} within £${updatedUserContext.currentBudgetRange?.min || 500}-£${updatedUserContext.currentBudgetRange?.max || 2000} budget...`;
+
+        // Simulate search and show results
+        setTimeout(async () => {
+          try {
+            const searchQuery = `${updatedUserContext.currentPhotographyType} photographers ${updatedUserContext.currentLocation || updatedUserContext.userLocation || 'UK'}`;
+            const results = await searchPhotographers(searchQuery);
+
+            if (results && results.length > 0) {
+              setLastSearchResults(results.slice(0, 3));
+
+              let resultsMessage = `I found ${results.length} photographers that match your criteria:\n\n`;
+              results.slice(0, 3).forEach((photographer, index) => {
+                resultsMessage += `${index + 1}. **${photographer.name}**\n`;
+                if (photographer.snippet) resultsMessage += `   ${photographer.snippet}\n`;
+                if (photographer.link) resultsMessage += `   [View Portfolio](${photographer.link})\n\n`;
+              });
+
+              resultsMessage += `Would you like me to reach out to these photographers on your behalf?`;
+
+              addMessage('assistant', resultsMessage);
+
+              // Set action chips for next steps
+              setChipActions([
+                { id: 'contact', label: 'Contact Them', action: 'contact_photographers', type: 'send_action', priority: 'primary' },
+                { id: 'more', label: 'See More Options', action: 'show_more_photographers', type: 'send_action', priority: 'secondary' },
+                { id: 'refine', label: 'Refine Search', action: 'refine_search', type: 'send_action', priority: 'secondary' }
+              ]);
+            } else {
+              addMessage('assistant', `I couldn't find photographers matching your exact criteria. Let me expand the search...`);
+              // Trigger expanded search or escalation
+              setTimeout(() => handleUserMessage('action:expand_search'), 100);
+            }
+          } catch (error) {
+            console.error('Search error:', error);
+            addMessage('assistant', `I encountered an issue while searching. Let me try a different approach...`);
+          }
+        }, 1000);
         break;
 
       case 'contact_photographers':
@@ -573,41 +1024,102 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
           botResponseText = aiResponse.data.choices[0]?.message?.content;
           if (typeof botResponseText !== 'string' || !botResponseText.trim()) {
             console.warn('[Fallback] OpenAI API returned empty or invalid content. Using generic fallback message.');
-            botResponseText = "I'm sorry, I couldn't quite understand that. Could you try rephrasing, or perhaps ask about [Service Options](action:show_service_options)?";
+            botResponseText = "I'm sorry, I couldn't quite understand that. What type of photography are you looking for?";
+            // Set actionable chips
+            setChipActions([
+              { id: 'style_weddings', label: 'Wedding', action: 'ask_about_weddings', type: 'send_action', priority: 'primary' },
+              { id: 'style_portraits', label: 'Portrait', action: 'ask_about_portraits', type: 'send_action', priority: 'primary' },
+              { id: 'style_headshots', label: 'Headshot', action: 'ask_about_headshots', type: 'send_action', priority: 'primary' },
+              { id: 'help', label: 'Get Help', action: 'help_request', type: 'send_action', priority: 'secondary' }
+            ]);
           }
         } catch (apiErr) {
           console.error('Fallback AI response error:', apiErr);
 
-          // Use intent recognition to provide better error recovery
+          // Use intent recognition to provide better error recovery with actionable chips
           const suggestedIntents = intentRecognition.getSuggestedIntents(identifiedIntent, updatedUserContext);
-          const suggestions = suggestedIntents.map(intent => {
-            const intentLabels = {
-              'photography_inquiry': 'Browse Services',
-              'budget_statement': 'Discuss Budget',
-              'human_handoff': 'Talk to Human',
-              'help_request': 'Get Help'
-            };
-            return intentLabels[intent] || intent;
+
+          botResponseText = "I'm having trouble understanding that. What would you like to do?";
+
+          // Create actionable chips based on suggestions
+          const actionChips = [];
+          suggestedIntents.forEach(intent => {
+            switch (intent) {
+              case 'photography_inquiry':
+                actionChips.push({ id: 'browse', label: 'Browse Services', action: 'show_service_options', type: 'send_action', priority: 'primary' });
+                break;
+              case 'budget_statement':
+                actionChips.push({ id: 'budget', label: 'Set Budget', action: 'capture_budget', type: 'send_action', priority: 'primary' });
+                break;
+              case 'human_handoff':
+                actionChips.push({ id: 'human', label: 'Talk to Human', action: 'request_human_handoff', type: 'send_action', priority: 'secondary' });
+                break;
+              case 'help_request':
+                actionChips.push({ id: 'help', label: 'Get Help', action: 'help_request', type: 'send_action', priority: 'secondary' });
+                break;
+              default:
+                // Default case for any unrecognized intent
+                break;
+            }
           });
 
-          botResponseText = "I'm having trouble understanding that. Here are some things I can help with:";
-          suggestions.forEach(s => {
-            botResponseText += `\n- ${s}`;
-          });
+          // If no specific suggestions, show default options
+          if (actionChips.length === 0) {
+            actionChips.push(
+              { id: 'style_weddings', label: 'Wedding', action: 'ask_about_weddings', type: 'send_action', priority: 'primary' },
+              { id: 'style_portraits', label: 'Portrait', action: 'ask_about_portraits', type: 'send_action', priority: 'primary' },
+              { id: 'help', label: 'Get Help', action: 'help_request', type: 'send_action', priority: 'secondary' }
+            );
+          }
+
+          setChipActions(actionChips);
         }
         break;
     }
 
     console.log('[DEBUG] handleUserMessage: identifiedIntent =', identifiedIntent, '| botResponseText before addMessage =', JSON.stringify(botResponseText));
     addMessage('assistant', botResponseText);
-    // For fallback flows, try to extract inline actions so the ChipBar stays in sync
-    const inlineActions = extractActionsFromMarkdown(botResponseText);
-    setChipActions(inlineActions);
-    setSuggestionBubbles(inlineActions.map(a => a.label));
+
+    // Set appropriate chips based on what we need next
+    // Don't override chips that were already set by specific cases (like city chips or date chips)
+    console.log('[DEBUG] Chip override check:', {
+      identifiedIntent,
+      hasBudget: !!updatedUserContext.currentBudgetRange,
+      hasPhotographyType: !!updatedUserContext.currentPhotographyType,
+      shouldShowBudget: !updatedUserContext.currentBudgetRange && updatedUserContext.currentPhotographyType &&
+        identifiedIntent !== 'capture_location' && identifiedIntent !== 'submit_location'
+    });
+
+    if (!updatedUserContext.currentBudgetRange && updatedUserContext.currentPhotographyType &&
+      identifiedIntent !== 'capture_location' && identifiedIntent !== 'submit_location' &&
+      identifiedIntent !== 'submit_email' && identifiedIntent !== 'submit_name' &&
+      identifiedIntent !== 'action:start_search' && identifiedIntent !== 'start_search' &&
+      !updatedUserContext.awaitingEmail && !updatedUserContext.awaitingName &&
+      !updatedUserContext.userEmail && updatedUserContext.userName) {
+      // Show budget chips when we need budget and we're not in location/date capture mode or awaiting email
+      console.log('[DEBUG] Overriding with budget chips');
+      setChipActions([
+        { id: 'budget_500_1000', label: '£500-1000', action: 'set_budget_500_1000', type: 'send_action', priority: 'primary' },
+        { id: 'budget_1000_2000', label: '£1000-2000', action: 'set_budget_1000_2000', type: 'send_action', priority: 'primary' },
+        { id: 'budget_2000_5000', label: '£2000-5000', action: 'set_budget_2000_5000', type: 'send_action', priority: 'primary' },
+        { id: 'budget_5000_plus', label: '£5000+', action: 'set_budget_5000_plus', type: 'send_action', priority: 'secondary' },
+      ]);
+    } else if (identifiedIntent !== 'capture_location' && identifiedIntent !== 'submit_location') {
+      // For fallback flows, try to extract inline actions so the ChipBar stays in sync
+      // But don't override city chips that were already set
+      console.log('[DEBUG] Extracting inline actions from:', botResponseText);
+      const inlineActions = extractActionsFromMarkdown(botResponseText);
+      console.log('[DEBUG] Extracted inline actions:', inlineActions);
+      if (inlineActions.length > 0) {
+        setChipActions(inlineActions);
+      }
+    }
+
+    setSuggestionBubbles([]);
     setUserContext(updatedUserContext);
     setIsLoading(false);
     setIsThinking(false);
-  }, [isLoading, userContext, exchangeRates, addMessage, processNaturalLanguage, generateGreetingResponse, getCurrencyDetails, generateCurrencySelectionOptions, convertFromGBP, formatPrice, onPhotographyRequest, setWorkflowState, extractActionsFromMarkdown, lastSearchResults]);
+  }, [isLoading, userContext, addMessage, processNaturalLanguage, generateGreetingResponse, formatPrice, onPhotographyRequest, setWorkflowState, extractActionsFromMarkdown, lastSearchResults, messages, generateCityChips, generateDateChips]);
 
   const initializeConversationIfNeeded = useCallback(async () => {
     setInitializationError(null);
@@ -619,6 +1131,15 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
         const initialBotMessage = generateGreetingResponse(userContext);
         console.log('[DEBUG] initializeConversationIfNeeded: initialBotMessage before addMessage =', JSON.stringify(initialBotMessage));
         addMessage('assistant', initialBotMessage);
+        // Show initial photography styles as ChipBar actions
+        setChipActions([
+          { id: 'style_weddings', label: 'Wedding', action: 'ask_about_weddings', type: 'send_action', priority: 'primary' },
+          { id: 'style_portraits', label: 'Portrait', action: 'ask_about_portraits', type: 'send_action', priority: 'primary' },
+          { id: 'style_headshots', label: 'Headshot', action: 'ask_about_headshots', type: 'send_action', priority: 'primary' },
+          { id: 'style_events', label: 'Event', action: 'ask_about_events', type: 'send_action', priority: 'secondary' },
+          { id: 'style_commercial', label: 'Commercial', action: 'ask_about_commercial', type: 'send_action', priority: 'secondary' },
+        ]);
+        setSuggestionBubbles([]);
       } catch (err) {
         console.error('Error initializing conversation:', err);
         const initErrorMessage = err.message || 'Failed to initialize conversation.';

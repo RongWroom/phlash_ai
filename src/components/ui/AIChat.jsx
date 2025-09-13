@@ -278,7 +278,9 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
       if (action.type === 'send_text') {
         await handleUserMessage(action.label);
       } else {
-        await handleUserMessage(`action:${action.action}`);
+        // Check if action already has action: prefix to avoid double prefixing
+        const actionText = action.action.startsWith('action:') ? action.action : `action:${action.action}`;
+        await handleUserMessage(actionText);
       }
     } finally {
       setTimeout(scrollToBottom, 0);

@@ -88,11 +88,36 @@ class VIPConciergeOrchestrator {
     // Convert suggestions to actions
     if (response.suggestions && Array.isArray(response.suggestions)) {
       response.suggestions.forEach((suggestion, index) => {
+        // Map known suggestions to specific actions
+        const suggestionLower = suggestion.toLowerCase();
+        let actionType = 'send_text';
+        let actionId = suggestion.toLowerCase().replace(/\s+/g, '_');
+        
+        // State-changing suggestions should be send_action
+        if (suggestionLower.includes('wedding') || suggestionLower.includes('portrait') || 
+            suggestionLower.includes('headshot') || suggestionLower.includes('event') || 
+            suggestionLower.includes('commercial')) {
+          actionType = 'send_action';
+          if (suggestionLower.includes('wedding')) actionId = 'ask_about_weddings';
+          else if (suggestionLower.includes('portrait')) actionId = 'ask_about_portraits';
+          else if (suggestionLower.includes('headshot')) actionId = 'ask_about_headshots';
+          else if (suggestionLower.includes('event')) actionId = 'ask_about_events';
+          else if (suggestionLower.includes('commercial')) actionId = 'ask_about_commercial';
+        } else if (suggestionLower.includes('£') || suggestionLower.includes('budget')) {
+          actionType = 'send_action';
+          // Parse budget ranges
+          if (suggestionLower.includes('500-1000')) actionId = 'set_budget_500_1000';
+          else if (suggestionLower.includes('1000-2000')) actionId = 'set_budget_1000_2000';
+          else if (suggestionLower.includes('2000-5000')) actionId = 'set_budget_2000_5000';
+          else if (suggestionLower.includes('5000+')) actionId = 'set_budget_5000_plus';
+          else if (suggestionLower.includes('under 500') || suggestionLower.includes('under £500')) actionId = 'set_budget_under_500';
+        }
+        
         normalized.actions.push({
           id: `suggestion_${index}`,
           label: suggestion,
-          action: suggestion.toLowerCase().replace(/\s+/g, '_'),
-          type: 'send_text',
+          action: actionId,
+          type: actionType,
           priority: 'primary'
         });
       });
@@ -101,11 +126,24 @@ class VIPConciergeOrchestrator {
     // Convert options to actions
     if (response.options && Array.isArray(response.options)) {
       response.options.forEach((option, index) => {
-        const actionName = option.toLowerCase().replace(/\s+/g, '_');
+        const optionLower = option.toLowerCase();
+        let actionId = option.toLowerCase().replace(/\s+/g, '_');
+        
+        // Map known options to canonical actions
+        if (optionLower.includes('reach out') || optionLower.includes('personal')) {
+          actionId = 'escalate_personal_search';
+        } else if (optionLower.includes('increase budget') || optionLower.includes('expand budget')) {
+          actionId = 'expand_budget';
+        } else if (optionLower.includes('different date') || optionLower.includes('change date')) {
+          actionId = 'change_date';
+        } else if (optionLower.includes('contact')) {
+          actionId = 'contact_photographers';
+        }
+        
         normalized.actions.push({
           id: `option_${index}`,
           label: option,
-          action: actionName,
+          action: actionId,
           type: 'send_action',
           priority: 'primary'
         });

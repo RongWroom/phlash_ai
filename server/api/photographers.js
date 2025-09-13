@@ -123,48 +123,13 @@ router.post('/search', async (req, res) => {
 
         console.log('[Photographers API] Searching the web for:', query);
 
-                const { searchPhotographersOnline } = require('../services/photographerService');
+        const { searchPhotographersOnline } = require('../services/photographerService');
         const searchResults = await searchPhotographersOnline(query);
 
         res.json({
             success: true,
             photographers: searchResults,
             count: searchResults.length
-        });
-    } catch (error) {
-        console.error('Error searching for photographers:', error);
-        res.status(500).json({
-            error: 'Failed to search for photographers',
-            message: error.message
-        });
-    }
-});
-
-// API endpoint for searching the web for photographers
-router.post('/search', async (req, res) => {
-    try {
-        const { query } = req.body;
-
-        if (!query) {
-            return res.status(400).json({ error: 'Search query is required' });
-        }
-
-        console.log('[Photographers API] Searching the web for:', query);
-
-        // Placeholder for web scraping and search logic
-        // In the next step, we will implement this service function
-        // const searchResults = await searchPhotographersOnline(query);
-
-        // For now, return a mock response
-        const mockResults = [
-            { name: 'John Doe Photography', specialty: 'Weddings', location: 'London' },
-            { name: 'Jane Smith Studios', specialty: 'Portraits', location: 'London' },
-        ];
-
-        res.json({
-            success: true,
-            photographers: mockResults,
-            count: mockResults.length
         });
     } catch (error) {
         console.error('Error searching for photographers:', error);
