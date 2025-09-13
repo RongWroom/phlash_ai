@@ -7,21 +7,14 @@ import { searchPhotographers, contactPhotographers } from '../services/photograp
 import { vipConciergeOrchestrator } from '../services/vipConciergeOrchestrator';
 import { contextManager } from '../services/contextManager';
 import { intentRecognition } from '../services/intentRecognition';
+import { generateCityChips, generateDateChips, getBudgetChipsForType, getDefaultBudgetRangeForType } from '../services/chat/chipGenerators';
+import { extractActionsFromMarkdown } from '../services/chat/messageUtils';
+import { processNaturalLanguage as processNLPure } from '../services/chat/intentProcessing';
+import { DEFAULT_CURRENCY, NORMALIZE_TYPE } from '../services/chat/constants';
+import { formatPrice } from '../services/chat/formatters';
 
 // --- Constants from bot-logic.md ---
-const DEFAULT_CURRENCY = { code: 'GBP', symbol: '£', name: 'British Pound' }; // Fixed to GBP for now
-
-// Map plural intent labels to singular internal keys
-const NORMALIZE_TYPE = (t) => {
-  const map = {
-    weddings: 'wedding',
-    portraits: 'portrait',
-    headshots: 'headshot',
-    events: 'event',
-    commercial: 'commercial',
-  };
-  return map[t] || t;
-};
+// constants moved to services/chat/constants
 
 // (No direct package mapping; we use pricingKnowledgeBase for realistic baselines)
 
@@ -98,18 +91,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     return newMessage;
   }, [userContext.sessionId]);
 
-  // Extract inline actions from markdown like [Label](action:foo_bar)
-  const extractActionsFromMarkdown = useCallback((md) => {
-    if (typeof md !== 'string') return [];
-    const actions = [];
-    const regex = /\[([^\]]+)\]\(action:([a-zA-Z0-9_]+)\)/g;
-    let m;
-    let i = 0;
-    while ((m = regex.exec(md)) !== null) {
-      actions.push({ id: `inline_${i++}`, label: m[1], action: m[2], type: 'send_action', priority: 'primary' });
-    }
-    return actions;
-  }, []);
+  // extractActionsFromMarkdown moved to services/chat/messageUtils
 
   // No exchange rates fetching
 
@@ -149,161 +131,14 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     initializeSession();
   }, [userContext.preferredCurrency.code]);
 
-  // Conversion disabled — always show GBP amounts
+  // Conversion disabled — always show GBP amounts (formatPrice moved to services/chat/formatters)
 
-  const formatPrice = useCallback((amount, currencyObj = DEFAULT_CURRENCY) => {
-    if (typeof amount !== 'number' || !currencyObj || !currencyObj.symbol) {
-      return 'Price unavailable';
-    }
-    return `${currencyObj.symbol}${amount.toFixed(2)}`;
-  }, []);
+  // getBudgetChipsForType moved to services/chat/chipGenerators
 
-  // --- Type-aware budget helpers (UK-focused) ---
-  const getBudgetChipsForType = useCallback((type) => {
-    const t = (type || '').toLowerCase();
-    // Each chip maps to existing budget handlers to avoid adding new action types
-    const chip = (id, label, action) => ({ id, label, action, type: 'send_action', priority: 'primary' });
-
-    switch (t) {
-      case 'portrait':
-        // Portrait sessions often lower; start with low brackets
-        return [
-          chip('budget_under_100', 'Under £100', 'set_budget_under_100'),
-          chip('budget_under_250', 'Under £250', 'set_budget_under_250'),
-          chip('budget_under_500', 'Under £500', 'set_budget_under_500'),
-          { id: 'budget_500_1000', label: '£500-1000', action: 'set_budget_500_1000', type: 'send_action', priority: 'secondary' },
-        ];
-      case 'headshot':
-        // Headshots typically under £500 per person; keep similar to portraits
-        return [
-          chip('budget_under_500', 'Under £500', 'set_budget_under_500'),
-          chip('budget_500_1000', '£500-1000', 'set_budget_500_1000'),
-          chip('budget_1000_2000', '£1000-2000', 'set_budget_1000_2000'),
-          chip('budget_2000_5000', '£2000-5000', 'set_budget_2000_5000'),
-        ];
-      case 'event':
-        // Events commonly £500-£1500+ depending on duration
-        return [
-          chip('budget_500_1000', '£500-1000', 'set_budget_500_1000'),
-          chip('budget_1000_2000', '£1000-2000', 'set_budget_1000_2000'),
-          chip('budget_2000_5000', '£2000-5000', 'set_budget_2000_5000'),
-          { id: 'budget_5000_plus', label: '£5000+', action: 'set_budget_5000_plus', type: 'send_action', priority: 'secondary' },
-        ];
-      case 'commercial':
-        // Commercial often higher; still expose a wide range
-        return [
-          chip('budget_1000_2000', '£1000-2000', 'set_budget_1000_2000'),
-          chip('budget_2000_5000', '£2000-5000', 'set_budget_2000_5000'),
-          { id: 'budget_5000_plus', label: '£5000+', action: 'set_budget_5000_plus', type: 'send_action', priority: 'secondary' },
-          chip('budget_500_1000', '£500-1000', 'set_budget_500_1000'),
-        ];
-      case 'wedding':
-      default:
-        // Keep existing wedding-centric defaults
-        return [
-          chip('budget_500_1000', '£500-1000', 'set_budget_500_1000'),
-          chip('budget_1000_2000', '£1000-2000', 'set_budget_1000_2000'),
-          chip('budget_2000_5000', '£2000-5000', 'set_budget_2000_5000'),
-          { id: 'budget_5000_plus', label: '£5000+', action: 'set_budget_5000_plus', type: 'send_action', priority: 'secondary' },
-        ];
-    }
-  }, []);
-
-  const getDefaultBudgetRangeForType = useCallback((type) => {
-    const t = (type || '').toLowerCase();
-    switch (t) {
-      case 'portrait':
-        return { min: 100, max: 500 };
-      case 'headshot':
-        return { min: 150, max: 300 };
-      case 'event':
-        return { min: 500, max: 1500 };
-      case 'commercial':
-        return { min: 800, max: 1500 };
-      case 'wedding':
-      default:
-        return { min: 1000, max: 2000 };
-    }
-  }, []);
+  // getDefaultBudgetRangeForType moved to services/chat/chipGenerators
 
   const processNaturalLanguage = useCallback(async (text) => {
-    console.log('[DEBUG] processNaturalLanguage called with:', text);
-    // Check for explicit action syntax first
-    if (text.startsWith('action:')) {
-      const actionName = text.substring('action:'.length);
-      console.log('[DEBUG] Found action: prefix, extracting:', actionName);
-
-      // Handle city selections (e.g., "select_city_leeds" -> "submit_location" with city entity)
-      console.log('[DEBUG] Checking if actionName starts with select_city_:', actionName, actionName.startsWith('select_city_'));
-      if (actionName.startsWith('select_city_')) {
-        const cityName = actionName.substring('select_city_'.length).replace(/_/g, ' ');
-        console.log('[DEBUG] City selection detected:', cityName);
-        return {
-          intent: 'submit_location',
-          entities: { location: { value: cityName } }
-        };
-      }
-
-      // Return the action name directly as the intent
-      return { intent: actionName, entities: {} };
-    }
-
-    // Handle city selections for non-action text (e.g., "select_city_leeds" -> "submit_location" with city entity)
-    console.log('[DEBUG] Checking if text starts with select_city_:', text, text.startsWith('select_city_'));
-    if (text.startsWith('select_city_')) {
-      const cityName = text.substring('select_city_'.length).replace(/_/g, ' ');
-      console.log('[DEBUG] City selection detected:', cityName);
-      return {
-        intent: 'submit_location',
-        entities: { location: { value: cityName } }
-      };
-    }
-
-    // Handle direct action names (e.g., "style_weddings", "set_budget_500_1000")
-    const actionMappings = {
-      'style_weddings': 'ask_about_weddings',
-      'style_portraits': 'ask_about_portraits',
-      'style_headshots': 'ask_about_headshots',
-      'style_events': 'ask_about_events',
-      'style_commercial': 'ask_about_commercial',
-      'set_budget_500_1000': 'set_budget_500_1000',
-      'set_budget_1000_2000': 'set_budget_1000_2000',
-      'set_budget_2000_5000': 'set_budget_2000_5000',
-      'set_budget_5000_plus': 'set_budget_5000_plus',
-      'set_budget_under_500': 'set_budget_under_500',
-      'capture_location': 'capture_location',
-      'submit_location': 'submit_location',
-    };
-
-    console.log('[DEBUG] Checking action mappings for:', text);
-    console.log('[DEBUG] actionMappings keys:', Object.keys(actionMappings));
-    if (actionMappings[text]) {
-      console.log('[DEBUG] Found mapping:', text, '->', actionMappings[text]);
-      return { intent: actionMappings[text], entities: {} };
-    }
-
-    console.log('[DEBUG] No mapping found, using intent recognition service');
-    // If not an action, use the intent recognition service
-    const recognizedIntent = intentRecognition.classifyIntent(text, messages);
-
-    // Map to our internal action intents
-    const intentMapping = {
-      'budget_statement': 'submit_budget',
-      'date_specification': 'submit_date',
-      'location_specification': 'submit_location',
-      'confirmation': 'confirmation',
-      'negation': 'negation',
-      'help_request': 'help_request',
-      'greeting': 'greeting',
-      'photography_inquiry': 'photography_inquiry'
-    };
-
-    const mappedIntent = intentMapping[recognizedIntent.intent] || recognizedIntent.intent;
-
-    // Also extract entities for later use
-    const entities = intentRecognition.extractEntities(text);
-
-    return { intent: mappedIntent, entities };
+    return await processNLPure(text, messages);
   }, [messages]);
 
   const generateGreetingResponse = useCallback((currentContext) => {
@@ -316,89 +151,9 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     return greeting;
   }, []);
 
-  const generateCityChips = useCallback((userLocation = null) => {
-    const popularUKCities = [
-      'London', 'Manchester', 'Birmingham', 'Leeds', 'Liverpool', 'Newcastle',
-      'Sheffield', 'Bristol', 'Nottingham', 'Leicester', 'Coventry', 'Bradford',
-      'Hull', 'Cardiff', 'Swansea', 'Newport', 'Stoke-on-Trent', 'Wolverhampton',
-      'Plymouth', 'Derby', 'Brighton', 'Southampton', 'Reading', 'Dudley',
-      'Walsall', 'Rotherham', 'Preston', 'Middlesbrough', 'Oxford', 'Portsmouth'
-    ];
+  // generateCityChips moved to services/chat/chipGenerators
 
-    // Always include user's location if provided
-    let selectedCities = userLocation ? [userLocation] : [];
-
-    // Add 4-5 random popular cities (excluding user's location if it's in the list)
-    const availableCities = popularUKCities.filter(city =>
-      !selectedCities.includes(city) && city !== userLocation
-    );
-
-    // Randomly select 4-5 cities
-    const numToSelect = Math.min(5, availableCities.length);
-    const shuffled = [...availableCities].sort(() => 0.5 - Math.random());
-    selectedCities = [...selectedCities, ...shuffled.slice(0, numToSelect)];
-
-    // Shuffle the final list
-    selectedCities.sort(() => 0.5 - Math.random());
-
-    return selectedCities.map(city => ({
-      id: `city_${city.toLowerCase().replace(/\s+/g, '_')}`,
-      label: city,
-      action: `action:select_city_${city.toLowerCase().replace(/\s+/g, '_')}`,
-      type: 'send_action',
-      priority: 'primary'
-    }));
-  }, []);
-
-  // Generate date chips for common time options
-  const generateDateChips = useCallback(() => {
-    const today = new Date();
-    const dateOptions = [];
-
-    // This weekend (Saturday)
-    const thisWeekend = new Date(today);
-    const daysUntilSaturday = (6 - today.getDay()) % 7;
-    thisWeekend.setDate(today.getDate() + (daysUntilSaturday === 0 ? 7 : daysUntilSaturday));
-    dateOptions.push({
-      id: 'date_this_weekend',
-      label: 'This Weekend',
-      action: `action:set_date_this_weekend`,
-      type: 'send_action',
-      priority: 'primary'
-    });
-
-    // Next weekend
-    dateOptions.push({
-      id: 'date_next_weekend',
-      label: 'Next Weekend',
-      action: `action:set_date_next_weekend`,
-      type: 'send_action',
-      priority: 'primary'
-    });
-
-    // Next month
-    const nextMonth = new Date(today);
-    nextMonth.setMonth(today.getMonth() + 1);
-    const monthName = nextMonth.toLocaleDateString('en-GB', { month: 'long' });
-    dateOptions.push({
-      id: 'date_next_month',
-      label: `Next Month (${monthName})`,
-      action: `action:set_date_next_month`,
-      type: 'send_action',
-      priority: 'primary'
-    });
-
-    // Flexible
-    dateOptions.push({
-      id: 'date_flexible',
-      label: 'I\'m Flexible',
-      action: `action:set_date_flexible`,
-      type: 'send_action',
-      priority: 'secondary'
-    });
-
-    return dateOptions;
-  }, []);
+  // generateDateChips moved to services/chat/chipGenerators
 
   const resetConversation = useCallback(() => {
     setMessages([]);
@@ -666,6 +421,9 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
         updatedUserContext.userName = relevantEntities?.name?.value || userMessageText.trim();
         updatedUserContext.awaitingName = false;
         botResponseText = `Nice to meet you, ${updatedUserContext.userName}! What's your budget for this ${updatedUserContext.currentPhotographyType} project?`;
+        if ((updatedUserContext.currentPhotographyType || '').toLowerCase() === 'commercial') {
+          botResponseText += `\n\nNote: Commercial budgets may vary a lot depending on what you're trying to achieve (usage, production, styling).`;
+        }
         // Show budget chips
         setChipActions(getBudgetChipsForType(updatedUserContext.currentPhotographyType));
         break;
@@ -879,6 +637,18 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
         setTimeout(() => handleUserMessage('capture_location'), 100);
         break;
 
+      case 'set_budget_500_1500':
+        updatedUserContext.currentBudgetRange = { min: 500, max: 1500 };
+        botResponseText = `Okay so we have ${updatedUserContext.currentPhotographyType || 'photography'} with a budget of roughly £500-£1,500.`;
+        setTimeout(() => handleUserMessage('capture_location'), 100);
+        break;
+
+      case 'set_budget_1500_5000':
+        updatedUserContext.currentBudgetRange = { min: 1500, max: 5000 };
+        botResponseText = `Okay so we have ${updatedUserContext.currentPhotographyType || 'photography'} with a budget of roughly £1,500-£5,000.`;
+        setTimeout(() => handleUserMessage('capture_location'), 100);
+        break;
+
       case 'set_budget_5000_plus':
         updatedUserContext.currentBudgetRange = { min: 5000, max: null };
         botResponseText = `Okay so we have ${updatedUserContext.currentPhotographyType || 'photography'} with a budget of £5000+.`;
@@ -917,7 +687,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
 
       case "ask_about_commercial":
         updatedUserContext.currentPhotographyType = 'commercial';
-        botResponseText = `Perfect! Commercial photography it is. What's your name so I can personalize your search?`;
+        botResponseText = `Perfect! Commercial photography it is. Budgets can vary widely based on scope (usage rights, production, styling). Note: this does not include corporate or actors headshots — those are handled under Headshots. What's your name so I can personalize your search?`;
         updatedUserContext.awaitingName = true;
         // Clear chips for text input
         setChipActions([]);
@@ -942,6 +712,9 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
             botResponseText = `For ${currentType} services, a sensible starting point is ${example.description}, typically around ${formatted}.`;
             const baseline = formatBaselineForType(currentType);
             if (baseline) botResponseText += `\n\n${baseline}`;
+            if (currentType === 'commercial') {
+              botResponseText += `\n\nBudgets for commercial work can vary significantly based on scope (usage rights, production complexity, styling, team). Note: corporate/actors headshots are treated as Headshots, not Commercial.`;
+            }
           } else {
             botResponseText = "Our pricing varies by scope and duration. What type of photography are you interested in?";
             botResponseText += `\n[Weddings](action:ask_about_weddings) | [Portraits](action:ask_about_portraits) | [Headshots](action:ask_about_headshots)`;
@@ -1191,7 +964,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     setUserContext(updatedUserContext);
     setIsLoading(false);
     setIsThinking(false);
-  }, [isLoading, userContext, addMessage, processNaturalLanguage, generateGreetingResponse, formatPrice, onPhotographyRequest, setWorkflowState, extractActionsFromMarkdown, lastSearchResults, messages, generateCityChips, generateDateChips, getBudgetChipsForType, getDefaultBudgetRangeForType]);
+  }, [isLoading, userContext, addMessage, processNaturalLanguage, generateGreetingResponse, onPhotographyRequest, setWorkflowState, lastSearchResults, messages]);
 
   const initializeConversationIfNeeded = useCallback(async () => {
     setInitializationError(null);
