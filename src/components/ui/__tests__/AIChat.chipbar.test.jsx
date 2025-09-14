@@ -4,7 +4,8 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import AIChat from '../AIChat';
 
 // Mocks
-const useHookMock = vi.fn();
+// Use vi.hoisted so the factory sees an initialized reference
+const { useHookMock } = vi.hoisted(() => ({ useHookMock: vi.fn() }));
 vi.mock('../../../hooks/useOpenAIChatConcierge', () => ({
   default: useHookMock,
 }));

@@ -2,7 +2,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import axios from 'axios';
-import { getRepresentativeExample, formatBaselineForType } from '../services/pricingKnowledgeBase';
+// Pricing helpers moved into flow handler (pricing)
 import { searchPhotographers, contactPhotographers } from '../services/photographerService';
 import { vipConciergeOrchestrator } from '../services/vipConciergeOrchestrator';
 import { contextManager } from '../services/contextManager';
@@ -10,13 +10,15 @@ import { intentRecognition } from '../services/intentRecognition';
 import { generateCityChips, generateDateChips, getBudgetChipsForType, getDefaultBudgetRangeForType } from '../services/chat/chipGenerators';
 import { extractActionsFromMarkdown } from '../services/chat/messageUtils';
 import { processNaturalLanguage as processNLPure } from '../services/chat/intentProcessing';
-import { DEFAULT_CURRENCY, NORMALIZE_TYPE } from '../services/chat/constants';
-import { formatPrice } from '../services/chat/formatters';
+import { DEFAULT_CURRENCY } from '../services/chat/constants';
 import { handleCaptureLocation, handleSubmitLocation } from '../services/chat/flowHandlers/location';
 import { handleCaptureDate, handleSubmitDate, handleSetDateThisWeekend, handleSetDateNextWeekend, handleSetDateNextMonth, handleSetDateFlexible } from '../services/chat/flowHandlers/dates';
 import { handleSubmitName, handleCaptureEmail, handleSubmitEmail } from '../services/chat/flowHandlers/identity';
 import { handleSetBudgetUnder100, handleSetBudgetUnder250, handleSetBudgetUnder500, handleSetBudget500_1000, handleSetBudget1000_2000, handleSetBudget2000_5000, handleSetBudget500_1500, handleSetBudget1500_5000, handleSetBudget5000Plus, handleSubmitBudget } from '../services/chat/flowHandlers/budget';
 import { handleAskAboutWeddings, handleAskAboutPortraits, handleAskAboutHeadshots, handleAskAboutCommercial, handleAskAboutEvents } from '../services/chat/flowHandlers/style';
+import { handleInquirePricing } from '../services/chat/flowHandlers/pricing';
+import { generateGreetingResponse } from '../services/chat/responses/greeting';
+import { handleStartSearch, handleContactPhotographers as handleContactPhotographersFlow, handleExpandSearch, handleShowMorePhotographers, handleRefineSearch } from '../services/chat/flowHandlers/search';
 
 // --- Constants from bot-logic.md ---
 // constants moved to services/chat/constants
@@ -146,15 +148,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     return await processNLPure(text, messages);
   }, [messages]);
 
-  const generateGreetingResponse = useCallback((currentContext) => {
-    let greeting = "Hello, I’m Phlash — your dedicated photography concierge.";
-    greeting += `\n\nHere’s how we’ll proceed:`;
-    greeting += `\n- Share a few details: preferred style, budget, and date.`;
-    greeting += `\n- I’ll immediately surface a couple of strong options.`;
-    greeting += `\n- I’ll follow up with a curated shortlist by email so you can compare and book with confidence.`;
-    greeting += `\n\nPlease choose a photography style below to begin.`;
-    return greeting;
-  }, []);
+  // generateGreetingResponse moved to services/chat/responses/greeting
 
   // generateCityChips moved to services/chat/chipGenerators
 
@@ -718,25 +712,11 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
         }
         break;
 
-      // Simplified inquire_pricing - more detailed logic can be added
+      // Simplified inquire_pricing - now handled by pricing flow handler
       case "inquire_pricing":
         {
-          const currentTypeRaw = updatedUserContext.currentPhotographyType || 'general';
-          const currentType = NORMALIZE_TYPE(currentTypeRaw);
-          const example = getRepresentativeExample(currentType);
-          if (example) {
-            const formatted = formatPrice(example.priceGBP, DEFAULT_CURRENCY);
-            botResponseText = `For ${currentType} services, a sensible starting point is ${example.description}, typically around ${formatted}.`;
-            const baseline = formatBaselineForType(currentType);
-            if (baseline) botResponseText += `\n\n${baseline}`;
-            if (currentType === 'commercial') {
-              botResponseText += `\n\nBudgets for commercial work can vary significantly based on scope (usage rights, production complexity, styling, team). Note: corporate/actors headshots are treated as Headshots, not Commercial.`;
-            }
-          } else {
-            botResponseText = "Our pricing varies by scope and duration. What type of photography are you interested in?";
-            botResponseText += `\n[Weddings](action:ask_about_weddings) | [Portraits](action:ask_about_portraits) | [Headshots](action:ask_about_headshots)`;
-          }
-          botResponseText += `\nWould you like to discuss [Specific Packages](action:show_packages_${currentType}) or [Request a Custom Quote](action:request_custom_quote)?`;
+          const { botResponseText: brt } = handleInquirePricing(updatedUserContext);
+          botResponseText = brt;
           break;
         }
 
@@ -760,70 +740,70 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
 
       case 'action:start_search':
       case 'start_search':
-        // Trigger photographer search
-        const searchLocation = updatedUserContext.currentLocation || updatedUserContext.userLocation || 'your area';
-        const effectiveBudget = updatedUserContext.currentBudgetRange || getDefaultBudgetRangeForType(updatedUserContext.currentPhotographyType || 'wedding');
-        botResponseText = `Searching for ${updatedUserContext.currentPhotographyType} photographers in ${searchLocation} within £${effectiveBudget.min}-£${effectiveBudget.max} budget...`;
-
-        // Simulate search and show results
-        setTimeout(async () => {
-          try {
-            const searchQuery = `${updatedUserContext.currentPhotographyType} photographers ${updatedUserContext.currentLocation || updatedUserContext.userLocation || 'UK'}`;
-            const results = await searchPhotographers(searchQuery);
-
-            if (results && results.length > 0) {
-              setLastSearchResults(results.slice(0, 3));
-
-              let resultsMessage = `I found ${results.length} photographers that match your criteria:\n\n`;
-              results.slice(0, 3).forEach((photographer, index) => {
-                resultsMessage += `${index + 1}. **${photographer.name}**\n`;
-                if (photographer.snippet) resultsMessage += `   ${photographer.snippet}\n`;
-                if (photographer.link) resultsMessage += `   [View Portfolio](${photographer.link})\n\n`;
-              });
-
-              resultsMessage += `Would you like me to reach out to these photographers on your behalf?`;
-
-              addMessage('assistant', resultsMessage);
-
-              // Set action chips for next steps
-              setChipActions([
-                { id: 'contact', label: 'Contact Them', action: 'contact_photographers', type: 'send_action', priority: 'primary' },
-                { id: 'more', label: 'See More Options', action: 'show_more_photographers', type: 'send_action', priority: 'secondary' },
-                { id: 'refine', label: 'Refine Search', action: 'refine_search', type: 'send_action', priority: 'secondary' }
-              ]);
-            } else {
-              addMessage('assistant', `I couldn't find photographers matching your exact criteria. Let me expand the search...`);
-              // Trigger expanded search or escalation
-              setTimeout(() => handleUserMessage('action:expand_search'), 100);
-            }
-          } catch (error) {
-            console.error('Search error:', error);
-            addMessage('assistant', `I encountered an issue while searching. Let me try a different approach...`);
-          }
-        }, 1000);
+        {
+          const { botResponseText: brt } = handleStartSearch({
+            userContext: updatedUserContext,
+            getDefaultBudgetRangeForType,
+            searchPhotographers,
+            addMessage,
+            setChipActions,
+            setLastSearchResults,
+            handleUserMessage,
+          });
+          botResponseText = brt;
+        }
         break;
 
       case 'contact_photographers':
-        if (lastSearchResults && lastSearchResults.length > 0) {
-          try {
-            addMessage('assistant', 'Contacting the photographers for you. This may take a moment...');
-            const userRequestDetails = {
-              type: userContext.currentPhotographyType || 'general inquiry',
-              budget: userContext.currentBudgetRange ? `${userContext.preferredCurrency.symbol}${userContext.currentBudgetRange.min}-${userContext.currentBudgetRange.max}` : 'Not specified',
-              date: 'Not specified',
-            };
-            const emailResponse = await contactPhotographers(lastSearchResults, userRequestDetails);
-            let confirmationMessage = "I've reached out to the photographers on your behalf.";
-            if (emailResponse.results && emailResponse.results[0]?.previewUrl) {
-              confirmationMessage += `\n\nYou can [view a preview of the email here](${emailResponse.results[0].previewUrl}).`;
-            }
-            addMessage('assistant', confirmationMessage);
-          } catch (emailError) {
-            console.error('Failed to send outreach emails:', emailError);
-            addMessage('assistant', 'I ran into an issue trying to contact the photographers. Please try again in a moment.');
+        {
+          const result = await handleContactPhotographersFlow({
+            lastSearchResults,
+            userContext: updatedUserContext,
+            contactPhotographers,
+            addMessage,
+          });
+          if (result && result.botResponseText) {
+            botResponseText = result.botResponseText;
           }
-        } else {
-          botResponseText = "I don't have any search results to contact. Please try a new search first.";
+        }
+        break;
+
+      case 'action:expand_search':
+      case 'expand_search':
+        {
+          const { botResponseText: brt } = handleExpandSearch({
+            userContext: updatedUserContext,
+            searchPhotographers,
+            addMessage,
+            setChipActions,
+            setLastSearchResults,
+          });
+          botResponseText = brt;
+        }
+        break;
+
+      case 'show_more_photographers':
+        {
+          const { botResponseText: brt } = handleShowMorePhotographers({
+            userContext: updatedUserContext,
+            searchPhotographers,
+            addMessage,
+            setChipActions,
+            setLastSearchResults,
+          });
+          botResponseText = brt;
+        }
+        break;
+
+      case 'refine_search':
+        {
+          const { botResponseText: brt } = handleRefineSearch({
+            userContext: updatedUserContext,
+            setChipActions,
+            addMessage,
+            getBudgetChipsForType,
+          });
+          botResponseText = brt;
         }
         break;
 
@@ -946,7 +926,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     setUserContext(updatedUserContext);
     setIsLoading(false);
     setIsThinking(false);
-  }, [isLoading, userContext, addMessage, processNaturalLanguage, generateGreetingResponse, onPhotographyRequest, setWorkflowState, lastSearchResults, messages]);
+  }, [isLoading, userContext, addMessage, processNaturalLanguage, onPhotographyRequest, setWorkflowState, lastSearchResults, messages]);
 
   const initializeConversationIfNeeded = useCallback(async () => {
     setInitializationError(null);
@@ -977,7 +957,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
         setIsThinking(false);
       }
     }
-  }, [messages.length, generateGreetingResponse, userContext, addMessage]);
+  }, [messages.length, userContext, addMessage]);
 
   const handleSuggestionClick = useCallback(async (suggestionText) => {
     if (!suggestionText || !suggestionText.trim() || isLoading) return;
