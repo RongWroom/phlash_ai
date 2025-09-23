@@ -2,7 +2,7 @@
 
 // Capture date: simple prompt (chips are shown after location capture)
 export function handleCaptureDate() {
-  const botResponseText = "When do you need the photographer?";
+  const botResponseText = "Amazing — timing makes all the difference. When do you need your photographer?";
   return { botResponseText, nextChipActions: [], contextUpdates: {} };
 }
 
@@ -10,18 +10,19 @@ export function handleCaptureDate() {
 export function handleSubmitDate({ userMessageText, relevantEntities = {}, userContext }) {
   const dateValue = relevantEntities.date || userMessageText.trim();
   const contextUpdates = { userDate: dateValue };
-  let botResponseText = `Perfect — ${dateValue}.`;
+  const namePrefix = userContext.userName ? `${userContext.userName}, ` : '';
+  let botResponseText = `${namePrefix}perfect — ${dateValue} noted.`;
   let nextChipActions = [];
   let postAction = null;
 
   if (!userContext.userName) {
     contextUpdates.awaitingName = true;
-    botResponseText += ` What's your name so I can personalize your search?`;
+    botResponseText += ` What’s your name so I can personalise everything properly?`;
   } else if (!userContext.currentLocation) {
-    botResponseText += ` What city or area are you looking for photographers in?`;
+    botResponseText += ` Which city or area should I focus on?`;
   } else if (!userContext.userEmail) {
     contextUpdates.awaitingEmail = true;
-    botResponseText += ` What's your email so I can send you the curated results?`;
+    botResponseText += ` What’s your email so I can send you the curated shortlist?`;
   } else {
     botResponseText += ` I have everything I need. Let me search for ${userContext.currentPhotographyType} photographers...`;
     postAction = 'start_search';
@@ -33,13 +34,14 @@ export function handleSubmitDate({ userMessageText, relevantEntities = {}, userC
 // Date chip handlers
 export function handleSetDateThisWeekend({ userContext }) {
   const contextUpdates = { userDate: 'This weekend' };
-  let botResponseText = `Perfect! This weekend it is.`;
+  const namePrefix = userContext.userName ? `${userContext.userName}, ` : '';
+  let botResponseText = `${namePrefix}great — this weekend it is.`;
   let nextChipActions = [];
   let postAction = null;
 
   if (!userContext.userEmail) {
     contextUpdates.awaitingEmail = true;
-    botResponseText += ` What's your email so I can send you the curated results?`;
+    botResponseText += ` What’s your email so I can send over the curated shortlist?`;
     nextChipActions = [];
   } else {
     botResponseText += ` I have everything I need. Let me search for ${userContext.currentPhotographyType} photographers...`;
@@ -51,13 +53,14 @@ export function handleSetDateThisWeekend({ userContext }) {
 
 export function handleSetDateNextWeekend({ userContext }) {
   const contextUpdates = { userDate: 'Next weekend' };
-  let botResponseText = `Great! Next weekend works perfectly.`;
+  const namePrefix = userContext.userName ? `${userContext.userName}, ` : '';
+  let botResponseText = `${namePrefix}wonderful — next weekend works nicely.`;
   let nextChipActions = [];
   let postAction = null;
 
   if (!userContext.userEmail) {
     contextUpdates.awaitingEmail = true;
-    botResponseText += ` What's your email so I can send you the curated results?`;
+    botResponseText += ` What’s your email so I can send over the curated shortlist?`;
     nextChipActions = [];
   } else {
     botResponseText += ` I have everything I need. Let me search for ${userContext.currentPhotographyType} photographers...`;
@@ -73,13 +76,14 @@ export function handleSetDateNextMonth({ userContext }) {
   const monthName = nextMonth.toLocaleDateString('en-GB', { month: 'long' });
 
   const contextUpdates = { userDate: `Next month (${monthName})` };
-  let botResponseText = `Excellent! ${monthName} gives us plenty of options.`;
+  const namePrefix = userContext.userName ? `${userContext.userName}, ` : '';
+  let botResponseText = `${namePrefix}excellent — ${monthName} gives us plenty of options.`;
   let nextChipActions = [];
   let postAction = null;
 
   if (!userContext.userEmail) {
     contextUpdates.awaitingEmail = true;
-    botResponseText += ` What's your email so I can send you the curated results?`;
+    botResponseText += ` What’s your email so I can send over the curated shortlist?`;
     nextChipActions = [];
   } else {
     botResponseText += ` I have everything I need. Let me search for ${userContext.currentPhotographyType} photographers...`;
@@ -91,13 +95,14 @@ export function handleSetDateNextMonth({ userContext }) {
 
 export function handleSetDateFlexible({ userContext }) {
   const contextUpdates = { userDate: 'Flexible timing' };
-  let botResponseText = `Perfect! Flexible timing gives us the best selection.`;
+  const namePrefix = userContext.userName ? `${userContext.userName}, ` : '';
+  let botResponseText = `${namePrefix}perfect — flexible timing gives us the widest selection.`;
   let nextChipActions = [];
   let postAction = null;
 
   if (!userContext.userEmail) {
     contextUpdates.awaitingEmail = true;
-    botResponseText += ` What's your email so I can send you the curated results?`;
+    botResponseText += ` What’s your email so I can send over the curated shortlist?`;
     nextChipActions = [];
   } else {
     botResponseText += ` I have everything I need. Let me search for ${userContext.currentPhotographyType} photographers...`;

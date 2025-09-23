@@ -39,12 +39,26 @@ describe('flowHandlers/search', () => {
       handleUserMessage,
     });
 
-    expect(botResponseText).toContain('Searching for wedding photographers in London within £1000-£2000 budget');
+    expect(botResponseText).toMatch(/sourcing wedding matches around london/i);
 
     await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(500);
 
     expect(searchPhotographers).toHaveBeenCalledTimes(1);
-    expect(addMessage).toHaveBeenCalledWith('assistant', expect.stringContaining('I found'));
+    expect(addMessage).toHaveBeenCalled();
+    
+    // Check that multiple messages were added for the search results
+    expect(addMessage.mock.calls.length).toBeGreaterThan(3);
+    
+    // Check the intro message
+    const introCall = addMessage.mock.calls[0];
+    expect(introCall[0]).toBe('assistant');
+    expect(introCall[1]).toMatch(/good fit for london/i);
+    
+    // Check the follow-up message
+    const finalCall = addMessage.mock.calls.at(-1);
+    expect(finalCall[1]).toMatch(/introduce you directly/i);
+    
     expect(setChipActions).toHaveBeenCalled();
     expect(setLastSearchResults).toHaveBeenCalled();
     const arg = setLastSearchResults.mock.calls[0][0];
@@ -73,7 +87,7 @@ describe('flowHandlers/search', () => {
 
     await vi.advanceTimersByTimeAsync(1100); // 1000ms search + 100ms expand
 
-    expect(addMessage).toHaveBeenCalledWith('assistant', expect.stringContaining("couldn't find"));
+    expect(addMessage).toHaveBeenCalledWith('assistant', expect.stringContaining('I didn’t see strong matches'));
     expect(handleUserMessage).toHaveBeenCalledWith('action:expand_search');
   });
 

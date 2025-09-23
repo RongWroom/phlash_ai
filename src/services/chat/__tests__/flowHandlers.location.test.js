@@ -16,7 +16,7 @@ describe('flowHandlers/location', () => {
 
   it('handleCaptureLocation returns prompt and city chips', () => {
     const { botResponseText, nextChipActions } = handleCaptureLocation({ generateCityChips: mockGenerateCityChips });
-    expect(botResponseText).toMatch(/What city or area/);
+    expect(botResponseText).toMatch(/which city or area should i focus on/i);
     expect(nextChipActions.length).toBeGreaterThan(0);
     expect(mockGenerateCityChips).toHaveBeenCalled();
   });

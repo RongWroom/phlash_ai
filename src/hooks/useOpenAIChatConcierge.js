@@ -195,6 +195,28 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     let identifiedIntent = null;
     let relevantEntities = {};
     let updatedUserContext = { ...userContext };
+    let chipsUpdatedByIntent = false;
+
+    const applyChipActions = (actions) => {
+      setChipActions(actions);
+      chipsUpdatedByIntent = true;
+    };
+
+    const syncSessionContext = (ctx) => {
+      if (!sessionRef.current?.context) return;
+      const sessionContext = sessionRef.current.context;
+      sessionContext.photographyType = ctx.currentPhotographyType || null;
+      sessionContext.budget = ctx.currentBudgetRange
+        ? {
+            range: ctx.currentBudgetRange,
+            currency: ctx.preferredCurrency?.code || DEFAULT_CURRENCY.code,
+          }
+        : null;
+      sessionContext.date = ctx.userDate || null;
+      sessionContext.location = ctx.userLocation || null;
+      sessionContext.name = ctx.userName || null;
+      sessionContext.email = ctx.userEmail || null;
+    };
 
     // Determine if this is a local action we should handle client-side (skip orchestrator)
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -261,10 +283,10 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
 
           // Always update chips from actions - no premature email chip
           if (response.actions && Array.isArray(response.actions)) {
-            setChipActions(response.actions);
+            applyChipActions(response.actions);
             setSuggestionBubbles(response.actions.map(a => a.label)); // temporary for backward UI
           } else {
-            setChipActions([]);
+            applyChipActions([]);
             setSuggestionBubbles([]);
           }
 
@@ -288,7 +310,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
                       resultMessage += `\n- **${p.name}**: [View Website](${p.link})`;
                     });
                     addMessage('assistant', resultMessage);
-                    setChipActions([
+                    applyChipActions([
                       { id: 'new_search', label: 'New Search', action: 'start_new_search', type: 'send_action', priority: 'primary' },
                       { id: 'contact_photographers', label: 'Contact Them', action: 'contact_photographers', type: 'send_action', priority: 'secondary' },
                     ]);
@@ -363,7 +385,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
           // Fallback: if no actions were provided, try extracting from markdown text
           if (!response.actions || response.actions.length === 0) {
             const inlineActions = extractActionsFromMarkdown(botResponseText);
-            setChipActions(inlineActions);
+            applyChipActions(inlineActions);
             setSuggestionBubbles(inlineActions.map(a => a.label));
           }
           setIsThinking(false);
@@ -428,7 +450,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
             getBudgetChipsForType,
           });
           botResponseText = brt;
-          if (nextChipActions && nextChipActions.length > 0) setChipActions(nextChipActions);
+          if (nextChipActions && nextChipActions.length > 0) applyChipActions(nextChipActions);
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
         }
         break;
@@ -441,7 +463,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
             userContext: updatedUserContext,
           });
           botResponseText = brt;
-          if (nextChipActions && nextChipActions.length > 0) setChipActions(nextChipActions);
+          if (nextChipActions && nextChipActions.length > 0) applyChipActions(nextChipActions);
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
           if (postAction === 'start_search') setTimeout(() => handleUserMessage('action:start_search'), 100);
         }
@@ -477,7 +499,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
         {
           const { botResponseText: brt, nextChipActions } = handleCaptureLocation({ generateCityChips });
           botResponseText = brt;
-          setChipActions(nextChipActions || []);
+          applyChipActions(nextChipActions || []);
         }
         break;
 
@@ -491,7 +513,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
           });
           botResponseText = brt;
           if (nextChipActions && nextChipActions.length > 0) {
-            setChipActions(nextChipActions);
+            applyChipActions(nextChipActions);
           }
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
           if (postAction === 'start_search') {
@@ -526,10 +548,10 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
         {
           const { botResponseText: brt, nextChipActions, contextUpdates, postAction } = handleSetDateThisWeekend({ userContext: updatedUserContext });
           botResponseText = brt;
-          if (nextChipActions && nextChipActions.length > 0) setChipActions(nextChipActions);
+          if (nextChipActions && nextChipActions.length > 0) applyChipActions(nextChipActions);
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
           if (postAction === 'start_search') setTimeout(() => handleUserMessage('action:start_search'), 100);
-          else setChipActions([]); // ensure clear chips for email input
+          else applyChipActions([]); // ensure clear chips for email input
         }
         break;
 
@@ -537,10 +559,10 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
         {
           const { botResponseText: brt, nextChipActions, contextUpdates, postAction } = handleSetDateNextWeekend({ userContext: updatedUserContext });
           botResponseText = brt;
-          if (nextChipActions && nextChipActions.length > 0) setChipActions(nextChipActions);
+          if (nextChipActions && nextChipActions.length > 0) applyChipActions(nextChipActions);
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
           if (postAction === 'start_search') setTimeout(() => handleUserMessage('action:start_search'), 100);
-          else setChipActions([]);
+          else applyChipActions([]);
         }
         break;
 
@@ -548,10 +570,10 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
         {
           const { botResponseText: brt, nextChipActions, contextUpdates, postAction } = handleSetDateNextMonth({ userContext: updatedUserContext });
           botResponseText = brt;
-          if (nextChipActions && nextChipActions.length > 0) setChipActions(nextChipActions);
+          if (nextChipActions && nextChipActions.length > 0) applyChipActions(nextChipActions);
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
           if (postAction === 'start_search') setTimeout(() => handleUserMessage('action:start_search'), 100);
-          else setChipActions([]);
+          else applyChipActions([]);
         }
         break;
 
@@ -559,10 +581,10 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
         {
           const { botResponseText: brt, nextChipActions, contextUpdates, postAction } = handleSetDateFlexible({ userContext: updatedUserContext });
           botResponseText = brt;
-          if (nextChipActions && nextChipActions.length > 0) setChipActions(nextChipActions);
+          if (nextChipActions && nextChipActions.length > 0) applyChipActions(nextChipActions);
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
           if (postAction === 'start_search') setTimeout(() => handleUserMessage('action:start_search'), 100);
-          else setChipActions([]);
+          else applyChipActions([]);
         }
         break;
 
@@ -672,7 +694,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
           const { botResponseText: brt, nextChipActions, contextUpdates } = handleAskAboutWeddings();
           botResponseText = brt;
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
-          setChipActions(nextChipActions || []); // Clear chips for text input
+          applyChipActions(nextChipActions || []); // Clear chips for text input
         }
         break;
 
@@ -681,7 +703,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
           const { botResponseText: brt, nextChipActions, contextUpdates } = handleAskAboutPortraits();
           botResponseText = brt;
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
-          setChipActions(nextChipActions || []);
+          applyChipActions(nextChipActions || []);
         }
         break;
 
@@ -690,7 +712,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
           const { botResponseText: brt, nextChipActions, contextUpdates } = handleAskAboutHeadshots();
           botResponseText = brt;
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
-          setChipActions(nextChipActions || []);
+          applyChipActions(nextChipActions || []);
         }
         break;
 
@@ -699,7 +721,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
           const { botResponseText: brt, nextChipActions, contextUpdates } = handleAskAboutCommercial();
           botResponseText = brt;
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
-          setChipActions(nextChipActions || []);
+          applyChipActions(nextChipActions || []);
         }
         break;
 
@@ -708,7 +730,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
           const { botResponseText: brt, nextChipActions, contextUpdates } = handleAskAboutEvents();
           botResponseText = brt;
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
-          setChipActions(nextChipActions || []);
+          applyChipActions(nextChipActions || []);
         }
         break;
 
@@ -837,8 +859,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
           if (typeof botResponseText !== 'string' || !botResponseText.trim()) {
             console.warn('[Fallback] OpenAI API returned empty or invalid content. Using generic fallback message.');
             botResponseText = "I'm sorry, I couldn't quite understand that. What type of photography are you looking for?";
-            // Set actionable chips
-            setChipActions([
+            applyChipActions([
               { id: 'style_weddings', label: 'Wedding', action: 'ask_about_weddings', type: 'send_action', priority: 'primary' },
               { id: 'style_portraits', label: 'Portrait', action: 'ask_about_portraits', type: 'send_action', priority: 'primary' },
               { id: 'style_headshots', label: 'Headshot', action: 'ask_about_headshots', type: 'send_action', priority: 'primary' },
@@ -884,7 +905,7 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
             );
           }
 
-          setChipActions(actionChips);
+          applyChipActions(actionChips);
         }
         break;
     }
@@ -910,20 +931,21 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
       !updatedUserContext.userEmail && updatedUserContext.userName) {
       // Show budget chips when we need budget and we're not in location/date capture mode or awaiting email
       console.log('[DEBUG] Overriding with budget chips');
-      setChipActions(getBudgetChipsForType(updatedUserContext.currentPhotographyType));
-    } else if (identifiedIntent !== 'capture_location' && identifiedIntent !== 'submit_location') {
+      applyChipActions(getBudgetChipsForType(updatedUserContext.currentPhotographyType));
+    } else if (!chipsUpdatedByIntent && identifiedIntent !== 'capture_location' && identifiedIntent !== 'submit_location') {
       // For fallback flows, try to extract inline actions so the ChipBar stays in sync
       // But don't override city chips that were already set
       console.log('[DEBUG] Extracting inline actions from:', botResponseText);
       const inlineActions = extractActionsFromMarkdown(botResponseText);
       console.log('[DEBUG] Extracted inline actions:', inlineActions);
       if (inlineActions.length > 0) {
-        setChipActions(inlineActions);
+        applyChipActions(inlineActions);
       }
     }
 
     setSuggestionBubbles([]);
     setUserContext(updatedUserContext);
+    syncSessionContext(updatedUserContext);
     setIsLoading(false);
     setIsThinking(false);
   }, [isLoading, userContext, addMessage, processNaturalLanguage, onPhotographyRequest, setWorkflowState, lastSearchResults, messages]);

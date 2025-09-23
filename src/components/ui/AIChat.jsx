@@ -121,6 +121,7 @@ const RenderMessageContent = ({ content, onActionClick }) => {
 const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
   console.log('[AIChat] Component rendering. isOpen:', isOpen);
   const [inputMessage, setInputMessage] = useState('');
+  const [inputError, setInputError] = useState(null);
   const [connectionError, setConnectionError] = useState(false); // General connection error
   const messagesEndRef = useRef(null);
   const chatContainerRef = useRef(null); // For scrolling messages
@@ -143,6 +144,13 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
     userContext,
   } = useOpenAIChatConcierge(onPhotographyRequest);
 
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const awaitingEmail = Boolean(userContext?.awaitingEmail);
+  const trimmedInput = inputMessage.trim();
+  const isEmailValid = !awaitingEmail || emailRegex.test(trimmedInput);
+  const displayError = initializationError || (connectionError && error);
+  const canSend = Boolean(trimmedInput) && isEmailValid && !isLoading && !displayError;
+
   // Initialize conversation when the chat opens for the first time
   useEffect(() => {
     if (isOpen && !hasInitializedRef.current) {
@@ -150,10 +158,17 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
       hasInitializedRef.current = true; // Set to true immediately
       if (typeof initializeConversationIfNeeded === 'function') {
         // Run async initialization without awaiting here to prevent blocking UI
-        initializeConversationIfNeeded().catch(err => {
-          console.error('Error during async initializeConversation:', err);
-          // Error state is handled by initializationError from the hook
-        });
+        try {
+          const maybePromise = initializeConversationIfNeeded();
+          if (maybePromise && typeof maybePromise.catch === 'function') {
+            maybePromise.catch(err => {
+              console.error('Error during async initializeConversation:', err);
+              // Error state is handled by initializationError from the hook
+            });
+          }
+        } catch (err) {
+          console.error('Error during sync initializeConversation:', err);
+        }
       } else {
         console.error('[AIChat] initializeConversation is not a function. Hook might have failed.');
         // This case should ideally be covered by initializationError from the hook
@@ -220,14 +235,20 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
   const handleSubmit = async (e) => {
     console.log('[AIChat] handleSubmit triggered. inputMessage:', JSON.stringify(inputMessage), 'isLoading:', isLoading);
     e.preventDefault();
-    if (!inputMessage.trim() || isLoading) {
+    if (!trimmedInput || isLoading) {
       console.log('[AIChat] handleSubmit: inputMessage is empty or isLoading is true. Returning.');
       return;
     }
 
-    const userMessageText = inputMessage.trim();
+    if (awaitingEmail && !emailRegex.test(trimmedInput)) {
+      setInputError('Please enter a valid email address.');
+      return;
+    }
+
+    const userMessageText = trimmedInput;
     console.log('[AIChat] handleSubmit: userMessageText to process:', JSON.stringify(userMessageText));
     setInputMessage('');
+    setInputError(null);
     await handleUserMessage(userMessageText);
     setTimeout(scrollToBottom, 0); // Ensure scroll after state updates
   };
@@ -248,6 +269,7 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
      if (inputRef.current) {
       inputRef.current.focus(); // Re-focus input after bubble click
     }
+    setInputError(null);
   };
 
   const handleKeyPress = (e) => {
@@ -291,7 +313,6 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
   if (!isOpen) return null;
 
   // Determine what error message to show
-  const displayError = initializationError || (connectionError && error);
   const errorMessageContent = initializationError || (error || 'Unable to connect to AI services. Please check your connection and try again.');
   const errorTitle = initializationError ? 'Initialization Failed' : 'Connection Error';
 
@@ -460,29 +481,43 @@ const AIChat = ({ isOpen, onClose, onPhotographyRequest }) => {
                 e.target.style.height = `${e.target.scrollHeight}px`;
               }}
               onKeyPress={handleKeyPress}
-              placeholder={isLoading ? "Phlash is thinking..." : "Type your message..."}
+              placeholder={isLoading ? "Phlash is thinking..." : awaitingEmail ? "Enter your email (e.g. name@example.com)" : "Type your message..."}
               className="flex-1 resize-none rounded-xl border border-neutral-300/80 px-3.5 py-2.5 pr-10 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 text-sm sm:text-base text-neutral-900 placeholder-neutral-400 transition-shadow duration-150 shadow-sm focus:shadow-md"
               rows={1}
               style={{ minHeight: '46px', maxHeight: '120px' }} // Adjusted minHeight for better padding
               disabled={isLoading || displayError}
+              aria-label={awaitingEmail ? 'Email address' : 'Message input'}
+              onFocus={() => setInputError(null)}
             />
             <motion.button
               type="submit"
               title="Send message"
               className={`p-2.5 rounded-xl text-white transition-all duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-neutral-50
-                ${(inputMessage.trim() && !isLoading && !displayError)
+                ${(canSend)
                   ? 'bg-cyan-600 hover:bg-cyan-700 shadow-md hover:shadow-lg'
                   : 'bg-neutral-300 cursor-not-allowed'
                 }
-                ${(isLoading || displayError) ? 'opacity-70 cursor-wait' : ''}
+                ${(!canSend && (isLoading || displayError)) ? 'opacity-70 cursor-wait' : ''}
               `}
-              disabled={!inputMessage.trim() || isLoading || displayError}
-              whileHover={ (inputMessage.trim() && !isLoading && !displayError) ? { scale: 1.05 } : {}}
-              whileTap={ (inputMessage.trim() && !isLoading && !displayError) ? { scale: 0.95 } : {}}
+              disabled={!canSend}
+              whileHover={ canSend ? { scale: 1.05 } : {}}
+              whileTap={ canSend ? { scale: 0.95 } : {}}
             >
               <Icon name="Send" size={20} />
             </motion.button>
           </form>
+          {(awaitingEmail || inputError) && (
+            <div className="mt-2 space-y-1">
+              {awaitingEmail && (
+                <p className="text-xs text-neutral-500">
+                  I’ll send your tailored shortlist to this address and keep it private.
+                </p>
+              )}
+              {inputError && (
+                <p className="text-xs text-rose-500">{inputError}</p>
+              )}
+            </div>
+          )}
         </div>
       </motion.div>
     </motion.div>

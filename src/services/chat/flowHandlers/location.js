@@ -4,7 +4,7 @@
 
 // Capture: ask user for city/area and provide popular city chips
 export function handleCaptureLocation({ generateCityChips }) {
-  const botResponseText = "What city or area are you looking for photographers in?";
+  const botResponseText = "Great — let’s anchor the search. Which city or area should I focus on?";
   const nextChipActions = generateCityChips();
   return { botResponseText, nextChipActions, contextUpdates: {} };
 }
@@ -25,16 +25,17 @@ export function handleSubmitLocation({ userMessageText, relevantEntities = {}, u
     userLocation: location,
   };
 
-  let botResponseText = `Great! ${location} it is.`;
+  const namePrefix = userContext.userName ? `${userContext.userName}, ` : '';
+  let botResponseText = `${namePrefix}perfect — ${location} it is.`;
   let nextChipActions = [];
   let postAction = null; // e.g., 'start_search'
 
   if (!userContext.userDate) {
-    botResponseText += ` When do you need the photographer?`;
+    botResponseText += ` When would you like your photographer?`;
     nextChipActions = generateDateChips();
   } else if (!userContext.userEmail) {
     contextUpdates.awaitingEmail = true;
-    botResponseText += ` What's your email so I can send you the curated results?`;
+    botResponseText += ` What’s your email so I can send over your curated shortlist?`;
     nextChipActions = [];
   } else {
     botResponseText += ` I have everything I need. Let me search for ${userContext.currentPhotographyType} photographers...`;

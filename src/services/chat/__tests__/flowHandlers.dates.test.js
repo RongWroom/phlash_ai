@@ -11,7 +11,7 @@ import {
 describe('flowHandlers/dates', () => {
   it('handleCaptureDate prompts for date', () => {
     const { botResponseText, nextChipActions } = handleCaptureDate();
-    expect(botResponseText.toLowerCase()).toContain('when do you need the photographer');
+    expect(botResponseText.toLowerCase()).toContain('when do you need your photographer');
     expect(nextChipActions).toEqual([]);
   });
 
@@ -21,7 +21,7 @@ describe('flowHandlers/dates', () => {
     expect(contextUpdates.userDate).toBe('next month');
     expect(contextUpdates.awaitingName).toBe(true);
     expect(postAction).toBeNull();
-    expect(botResponseText).toContain('Perfect — next month');
+    expect(botResponseText).toMatch(/perfect — next month/i);
   });
 
   it('handleSetDateThisWeekend sets date and asks for email when email missing', () => {
@@ -30,7 +30,7 @@ describe('flowHandlers/dates', () => {
     expect(contextUpdates.userDate).toBe('This weekend');
     expect(contextUpdates.awaitingEmail).toBe(true);
     expect(postAction).toBeNull();
-    expect(botResponseText).toContain("What's your email");
+    expect(botResponseText).toMatch(/what.?s your email/i);
   });
 
   it('handleSetDateNextWeekend triggers search when email present', () => {

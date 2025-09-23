@@ -12,7 +12,11 @@ export function handleStartSearch({
 }) {
   const searchLocation = userContext.currentLocation || userContext.userLocation || 'your area';
   const effectiveBudget = userContext.currentBudgetRange || getDefaultBudgetRangeForType(userContext.currentPhotographyType || 'wedding');
-  const botResponseText = `Searching for ${userContext.currentPhotographyType} photographers in ${searchLocation} within £${effectiveBudget.min}-£${effectiveBudget.max} budget...`;
+  const userName = userContext.userName ? `${userContext.userName}, ` : '';
+  const budgetLabel = effectiveBudget.max
+    ? `£${effectiveBudget.min}-£${effectiveBudget.max}`
+    : `from £${effectiveBudget.min}`;
+  const botResponseText = `${userName}I’m sourcing ${userContext.currentPhotographyType || 'photography'} matches around ${searchLocation}. I’m focusing on options that align with your ${budgetLabel} budget — I’ll share a short list in just a moment.`;
 
   // Run the async search with a short delay to simulate thinking
   setTimeout(async () => {
@@ -22,32 +26,33 @@ export function handleStartSearch({
 
       if (results && results.length > 0) {
         setLastSearchResults(results.slice(0, 3));
+        const introMessage = `${results.length >= 3 ? 'Here are the first three photographers' : 'Here are a couple of photographers'} who look like a good fit for ${searchLocation}.`;
+        addMessage('assistant', introMessage);
 
-        let resultsMessage = `I found ${results.length} photographers that match your criteria:\n\n`;
         results.slice(0, 3).forEach((photographer, index) => {
-          resultsMessage += `${index + 1}. **${photographer.name}**\n`;
-          if (photographer.snippet) resultsMessage += `   ${photographer.snippet}\n`;
-          if (photographer.link) resultsMessage += `   [View Portfolio](${photographer.link})\n\n`;
+          let entry = `${index + 1}. **${photographer.name}**`;
+          if (photographer.snippet) entry += `\n   ${photographer.snippet}`;
+          if (photographer.link) entry += `\n   [View Portfolio](${photographer.link})`;
+          addMessage('assistant', entry);
         });
 
-        resultsMessage += `Would you like me to reach out to these photographers on your behalf?`;
+        addMessage('assistant', `If any of these stand out, I can introduce you directly or show a few more options.`);
 
-        addMessage('assistant', resultsMessage);
-
-        // Set action chips for next steps
-        setChipActions([
-          { id: 'contact', label: 'Contact Them', action: 'contact_photographers', type: 'send_action', priority: 'primary' },
-          { id: 'more', label: 'See More Options', action: 'show_more_photographers', type: 'send_action', priority: 'secondary' },
-          { id: 'refine', label: 'Refine Search', action: 'refine_search', type: 'send_action', priority: 'secondary' }
-        ]);
+        setTimeout(() => {
+          setChipActions([
+            { id: 'contact', label: 'Contact these photographers', action: 'contact_photographers', type: 'send_action', priority: 'primary' },
+            { id: 'more', label: 'Show me more options', action: 'show_more_photographers', type: 'send_action', priority: 'secondary' },
+            { id: 'refine', label: 'Refine my search', action: 'refine_search', type: 'send_action', priority: 'secondary' }
+          ]);
+        }, 400);
       } else {
-        addMessage('assistant', `I couldn't find photographers matching your exact criteria. Let me expand the search...`);
+        addMessage('assistant', `I didn’t see strong matches for ${searchLocation} within that budget. Let me widen the net and we’ll try a broader mix.`);
         // Trigger expanded search or escalation
         setTimeout(() => handleUserMessage('action:expand_search'), 100);
       }
     } catch (error) {
       console.error('Search error:', error);
-      addMessage('assistant', `I encountered an issue while searching. Let me try a different approach...`);
+      addMessage('assistant', `I ran into a snag while searching. I’ll pivot to a different approach and keep you posted.`);
     }
   }, 1000);
 
@@ -95,7 +100,7 @@ export function handleExpandSearch({
   setLastSearchResults,
 }) {
   const baseType = userContext.currentPhotographyType || 'photography';
-  const botResponseText = `Expanding the search for more ${baseType} options...`;
+  const botResponseText = `Let me broaden the search radius so we can surface more ${baseType} talent.`;
 
   setTimeout(async () => {
     try {
@@ -103,26 +108,30 @@ export function handleExpandSearch({
       const results = await searchPhotographers(broadQuery);
       if (results && results.length > 0) {
         setLastSearchResults(results.slice(0, 6));
-        let resultsMessage = `Here are more options I found across the UK (showing up to 6):\n\n`;
+        addMessage('assistant', `I’ve opened things up nationwide so you get a fuller picture of who’s available.`);
         results.slice(0, 6).forEach((p, idx) => {
-          resultsMessage += `${idx + 1}. **${p.name}**\n`;
-          if (p.snippet) resultsMessage += `   ${p.snippet}\n`;
-          if (p.link) resultsMessage += `   [View Portfolio](${p.link})\n\n`;
+          let entry = `${idx + 1}. **${p.name}**`;
+          if (p.snippet) entry += `\n   ${p.snippet}`;
+          if (p.link) entry += `\n   [View Portfolio](${p.link})`;
+          addMessage('assistant', entry);
         });
-        addMessage('assistant', resultsMessage);
-        setChipActions([
-          { id: 'contact', label: 'Contact Them', action: 'contact_photographers', type: 'send_action', priority: 'primary' },
-          { id: 'refine', label: 'Refine Search', action: 'refine_search', type: 'send_action', priority: 'secondary' }
-        ]);
+        setTimeout(() => {
+          setChipActions([
+            { id: 'contact', label: 'Contact these photographers', action: 'contact_photographers', type: 'send_action', priority: 'primary' },
+            { id: 'refine', label: 'Refine my preferences', action: 'refine_search', type: 'send_action', priority: 'secondary' }
+          ]);
+        }, 300);
       } else {
-        addMessage('assistant', `Still not seeing strong matches. Let's refine your preferences for better results.`);
-        setChipActions([
-          { id: 'refine', label: 'Refine Search', action: 'refine_search', type: 'send_action', priority: 'primary' },
-        ]);
+        addMessage('assistant', `Still not seeing strong matches. Let’s fine-tune your preferences together so I can narrow things down.`);
+        setTimeout(() => {
+          setChipActions([
+            { id: 'refine', label: 'Refine my search', action: 'refine_search', type: 'send_action', priority: 'primary' },
+          ]);
+        }, 300);
       }
     } catch (e) {
       console.error('Expand search error:', e);
-      addMessage('assistant', `Something went wrong expanding the search. Try refining your preferences.`);
+      addMessage('assistant', `Something went wrong while expanding the search. Let’s refine your preferences and try again.`);
     }
   }, 800);
 
@@ -139,7 +148,7 @@ export function handleShowMorePhotographers({
 }) {
   const baseType = userContext.currentPhotographyType || 'photography';
   const locationLabel = userContext.currentLocation || userContext.userLocation || 'your area';
-  const botResponseText = `Let me pull in more ${baseType} options around ${locationLabel}...`;
+  const botResponseText = `Let me surface a few additional ${baseType} specialists near ${locationLabel}.`;
 
   setTimeout(async () => {
     try {
@@ -147,26 +156,30 @@ export function handleShowMorePhotographers({
       const results = await searchPhotographers(query);
       if (results && results.length > 3) {
         setLastSearchResults(results.slice(0, 6));
-        let resultsMessage = `Here are a few more options (up to 6 total):\n\n`;
+        addMessage('assistant', `Here are a few more reputable photographers close to ${locationLabel}.`);
         results.slice(3, 6).forEach((p, idx) => {
-          resultsMessage += `${idx + 4}. **${p.name}**\n`;
-          if (p.snippet) resultsMessage += `   ${p.snippet}\n`;
-          if (p.link) resultsMessage += `   [View Portfolio](${p.link})\n\n`;
+          let entry = `${idx + 4}. **${p.name}**`;
+          if (p.snippet) entry += `\n   ${p.snippet}`;
+          if (p.link) entry += `\n   [View Portfolio](${p.link})`;
+          addMessage('assistant', entry);
         });
-        addMessage('assistant', resultsMessage);
-        setChipActions([
-          { id: 'contact', label: 'Contact Them', action: 'contact_photographers', type: 'send_action', priority: 'primary' },
-          { id: 'refine', label: 'Refine Search', action: 'refine_search', type: 'send_action', priority: 'secondary' }
-        ]);
+        setTimeout(() => {
+          setChipActions([
+            { id: 'contact', label: 'Contact these photographers', action: 'contact_photographers', type: 'send_action', priority: 'primary' },
+            { id: 'refine', label: 'Refine my search', action: 'refine_search', type: 'send_action', priority: 'secondary' }
+          ]);
+        }, 300);
       } else {
-        addMessage('assistant', `I didn't find many more in ${locationLabel}. Let's refine your preferences for better matches.`);
-        setChipActions([
-          { id: 'refine', label: 'Refine Search', action: 'refine_search', type: 'send_action', priority: 'primary' },
-        ]);
+        addMessage('assistant', `I didn’t find additional strong matches in ${locationLabel}. Let’s refine the brief so I can keep this focused on what matters most.`);
+        setTimeout(() => {
+          setChipActions([
+            { id: 'refine', label: 'Refine my search', action: 'refine_search', type: 'send_action', priority: 'primary' },
+          ]);
+        }, 300);
       }
     } catch (e) {
       console.error('Show more error:', e);
-      addMessage('assistant', `I ran into an issue while fetching more options.`);
+      addMessage('assistant', `I ran into an issue while bringing in more options. Give me a moment and we’ll recalibrate.`);
     }
   }, 800);
 

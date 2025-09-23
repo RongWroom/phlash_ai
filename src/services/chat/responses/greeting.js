@@ -1,11 +1,12 @@
 // src/services/chat/responses/greeting.js
 
 export function generateGreetingResponse(currentContext) {
-  let greeting = "Hello, I’m Phlash — your dedicated photography concierge.";
-  greeting += `\n\nHere’s how we’ll proceed:`;
-  greeting += `\n- Share a few details: preferred style, budget, and date.`;
-  greeting += `\n- I’ll immediately surface a couple of strong options.`;
-  greeting += `\n- I’ll follow up with a curated shortlist by email so you can compare and book with confidence.`;
-  greeting += `\n\nPlease choose a photography style below to begin.`;
+  const nameLine = currentContext?.userName ? `Hi ${currentContext.userName}, I’m Phlash — your photography concierge.` : "Hi, I’m Phlash — your photography concierge.";
+  let greeting = nameLine;
+  greeting += `\n\nHere’s how we’ll work together:`;
+  greeting += `\n1. Choose the photography style that best fits what you need.`;
+  greeting += `\n2. I’ll gather the essentials (budget, location, date, and contact) without any fuss.`;
+  greeting += `\n3. You’ll see a couple of tailored matches right here, plus a polished shortlist in your inbox.`;
+  greeting += `\n\nGo ahead and pick a style below — I’ll guide you the rest of the way.`;
   return greeting;
 }

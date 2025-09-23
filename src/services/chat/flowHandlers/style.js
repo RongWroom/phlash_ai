@@ -1,12 +1,12 @@
 // src/services/chat/flowHandlers/style.js
 
 function baseNamePrompt(type) {
-  return `Perfect! ${type} photography it is. What's your name so I can personalize your search?`;
+  return `Wonderful choice — ${type.toLowerCase()} photography comes alive when it suits your vibe. To tailor recommendations properly, I’d love to know your name.`;
 }
 
 export function handleAskAboutWeddings() {
   return {
-    botResponseText: baseNamePrompt('Wedding'),
+    botResponseText: `${baseNamePrompt('Wedding')}`,
     nextChipActions: [],
     contextUpdates: { currentPhotographyType: 'wedding', awaitingName: true },
   };
@@ -14,7 +14,7 @@ export function handleAskAboutWeddings() {
 
 export function handleAskAboutPortraits() {
   return {
-    botResponseText: baseNamePrompt('Portrait'),
+    botResponseText: `${baseNamePrompt('Portrait')}`,
     nextChipActions: [],
     contextUpdates: { currentPhotographyType: 'portrait', awaitingName: true },
   };
@@ -22,14 +22,14 @@ export function handleAskAboutPortraits() {
 
 export function handleAskAboutHeadshots() {
   return {
-    botResponseText: baseNamePrompt('Headshot'),
+    botResponseText: `${baseNamePrompt('Headshot')}`,
     nextChipActions: [],
     contextUpdates: { currentPhotographyType: 'headshot', awaitingName: true },
   };
 }
 
 export function handleAskAboutCommercial() {
-  const botResponseText = `Perfect! Commercial photography it is. Budgets can vary widely based on scope (usage rights, production, styling). Note: this does not include corporate or actors headshots — those are handled under Headshots. What's your name so I can personalize your search?`;
+  const botResponseText = `Brilliant — commercial photography it is. Because production scope can vary (usage rights, styling, crew), I’ll tailor the shortlist carefully. Let’s start with your name so I can personalise everything properly.`;
   return {
     botResponseText,
     nextChipActions: [],
@@ -39,7 +39,7 @@ export function handleAskAboutCommercial() {
 
 export function handleAskAboutEvents() {
   return {
-    botResponseText: baseNamePrompt('Event'),
+    botResponseText: `${baseNamePrompt('Event')}`,
     nextChipActions: [],
     contextUpdates: { currentPhotographyType: 'event', awaitingName: true },
   };
