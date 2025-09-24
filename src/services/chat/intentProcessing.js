@@ -50,6 +50,11 @@ export const processNaturalLanguage = async (text, messages) => {
     'set_budget_under_500': 'set_budget_under_500',
     'capture_location': 'capture_location',
     'submit_location': 'submit_location',
+    'capture_duration': 'capture_duration',
+    'submit_duration': 'submit_duration',
+    'capture_special_requests': 'capture_special_requests',
+    'submit_special_requests': 'submit_special_requests',
+    'skip_special_requests': 'skip_special_requests',
   };
 
   console.log('[DEBUG] Checking action mappings for:', text);

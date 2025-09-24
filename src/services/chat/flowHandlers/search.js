@@ -45,6 +45,11 @@ export function handleStartSearch({
             { id: 'refine', label: 'Refine my search', action: 'refine_search', type: 'send_action', priority: 'secondary' }
           ]);
         }, 400);
+
+        const chatReference = userContext.sessionId ? `reference ${userContext.sessionId}` : 'your saved conversation';
+        setTimeout(() => {
+          addMessage('assistant', `If there's anything else you need, just let me know. You can close this chat whenever you're ready — everything’s saved under ${chatReference}.`);
+        }, 900);
       } else {
         addMessage('assistant', `I didn’t see strong matches for ${searchLocation} within that budget. Let me widen the net and we’ll try a broader mix.`);
         // Trigger expanded search or escalation

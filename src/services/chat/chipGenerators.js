@@ -85,6 +85,60 @@ export const generateDateChips = () => {
   return dateOptions;
 };
 
+// Generate duration chips for session length selection
+export const generateDurationChips = () => {
+  return [
+    {
+      id: 'duration_two_hours',
+      label: '2 hours',
+      action: 'action:set_duration_two_hours',
+      type: 'send_action',
+      priority: 'primary',
+    },
+    {
+      id: 'duration_half_day',
+      label: 'Half day (4-6 hours)',
+      action: 'action:set_duration_half_day',
+      type: 'send_action',
+      priority: 'primary',
+    },
+    {
+      id: 'duration_full_day',
+      label: 'Full day (8+ hours)',
+      action: 'action:set_duration_full_day',
+      type: 'send_action',
+      priority: 'primary',
+    },
+    {
+      id: 'duration_one_hour',
+      label: 'Just 1 hour',
+      action: 'action:set_duration_one_hour',
+      type: 'send_action',
+      priority: 'secondary',
+    },
+  ];
+};
+
+// Generate chips for capturing special requests
+export const generateSpecialRequestChips = () => {
+  return [
+    {
+      id: 'special_requests_yes',
+      label: 'Add special requests',
+      action: 'action:capture_special_requests',
+      type: 'send_action',
+      priority: 'primary',
+    },
+    {
+      id: 'special_requests_no',
+      label: 'No special requests',
+      action: 'action:skip_special_requests',
+      type: 'send_action',
+      priority: 'secondary',
+    },
+  ];
+};
+
 // Type-aware budget chips (UK-focused)
 export const getBudgetChipsForType = (type) => {
   const t = (type || '').toLowerCase();

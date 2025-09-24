@@ -7,12 +7,14 @@ import { searchPhotographers, contactPhotographers } from '../services/photograp
 import { vipConciergeOrchestrator } from '../services/vipConciergeOrchestrator';
 import { contextManager } from '../services/contextManager';
 import { intentRecognition } from '../services/intentRecognition';
-import { generateCityChips, generateDateChips, getBudgetChipsForType, getDefaultBudgetRangeForType } from '../services/chat/chipGenerators';
+import { generateCityChips, generateDateChips, generateDurationChips, generateSpecialRequestChips, getBudgetChipsForType, getDefaultBudgetRangeForType } from '../services/chat/chipGenerators';
 import { extractActionsFromMarkdown } from '../services/chat/messageUtils';
 import { processNaturalLanguage as processNLPure } from '../services/chat/intentProcessing';
 import { DEFAULT_CURRENCY } from '../services/chat/constants';
 import { handleCaptureLocation, handleSubmitLocation } from '../services/chat/flowHandlers/location';
 import { handleCaptureDate, handleSubmitDate, handleSetDateThisWeekend, handleSetDateNextWeekend, handleSetDateNextMonth, handleSetDateFlexible } from '../services/chat/flowHandlers/dates';
+import { handleCaptureDuration, handleSubmitDuration, handleSetDurationOption } from '../services/chat/flowHandlers/duration';
+import { handleCaptureSpecialRequests, handleSubmitSpecialRequests, handleSkipSpecialRequests } from '../services/chat/flowHandlers/specialRequests';
 import { handleSubmitName, handleCaptureEmail, handleSubmitEmail } from '../services/chat/flowHandlers/identity';
 import { handleSetBudgetUnder100, handleSetBudgetUnder250, handleSetBudgetUnder500, handleSetBudget500_1000, handleSetBudget1000_2000, handleSetBudget2000_5000, handleSetBudget500_1500, handleSetBudget1500_5000, handleSetBudget5000Plus, handleSubmitBudget } from '../services/chat/flowHandlers/budget';
 import { handleAskAboutWeddings, handleAskAboutPortraits, handleAskAboutHeadshots, handleAskAboutCommercial, handleAskAboutEvents } from '../services/chat/flowHandlers/style';
@@ -58,9 +60,14 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     userName: null,
     userLocation: null,
     userDate: null,
+    userDuration: null,
+    userSpecialRequests: null,
     hasAskedAboutCurrency: true,
     userEmail: null,
     awaitingEmail: false,
+    awaitingDuration: false,
+    awaitingSpecialRequests: false,
+    hasAskedSpecialRequests: false,
     lastBotMessageId: null,
     intentHistory: [],
     sessionId: null,
@@ -163,9 +170,14 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
       userName: null,
       userLocation: null,
       userDate: null,
+      userDuration: null,
+      userSpecialRequests: null,
       hasAskedAboutCurrency: true,
       userEmail: null,
       awaitingEmail: false,
+      awaitingDuration: false,
+      awaitingSpecialRequests: false,
+      hasAskedSpecialRequests: false,
       lastBotMessageId: null,
       intentHistory: [],
     });
@@ -216,6 +228,8 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
       sessionContext.location = ctx.userLocation || null;
       sessionContext.name = ctx.userName || null;
       sessionContext.email = ctx.userEmail || null;
+      sessionContext.duration = ctx.userDuration || null;
+      sessionContext.specialRequests = ctx.userSpecialRequests || null;
     };
 
     // Determine if this is a local action we should handle client-side (skip orchestrator)
@@ -232,15 +246,24 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
     else if (normalized.includes('action:set_currency_') ||
       normalized.startsWith('action:set_budget_') ||
       normalized.startsWith('action:set_date_') ||
+      normalized.startsWith('action:set_duration_') ||
       normalized.startsWith('action:suggestion_') ||
       normalized.startsWith('action:select_city_') ||
       normalized === 'capture_location' ||
-      normalized === 'submit_location') {
+      normalized === 'submit_location' ||
+      normalized === 'capture_duration' ||
+      normalized === 'submit_duration' ||
+      normalized === 'capture_special_requests' ||
+      normalized === 'submit_special_requests' ||
+      normalized.startsWith('action:capture_special_requests') ||
+      normalized.startsWith('action:skip_special_requests')) {
       isLocalIntent = true;
     }
     // Handle contextual inputs
     else if ((updatedUserContext.awaitingEmail && emailRegex.test(normalized)) ||
       (updatedUserContext.awaitingName && normalized.length > 0 && !normalized.startsWith('action:')) ||
+      (updatedUserContext.awaitingDuration && normalized.length > 0 && !normalized.startsWith('action:')) ||
+      (updatedUserContext.awaitingSpecialRequests && normalized.length > 0 && !normalized.startsWith('action:')) ||
       (!normalized.startsWith('action:') && normalized.length > 0 && normalized.length < 50)) {
       isLocalIntent = true;
     }
@@ -416,6 +439,11 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
           updatedUserContext.userEmail = userMessageText.trim();
           relevantEntities = { email: { value: userMessageText.trim() } };
         }
+      } else if (updatedUserContext.awaitingDuration && userMessageText.trim().length > 0 && !userMessageText.trim().toLowerCase().startsWith('action:')) {
+        identifiedIntent = 'submit_duration';
+        relevantEntities = { duration: { value: userMessageText.trim() } };
+      } else if (updatedUserContext.awaitingSpecialRequests && userMessageText.trim().length > 0 && !userMessageText.trim().toLowerCase().startsWith('action:')) {
+        identifiedIntent = 'submit_special_requests';
       } else {
         // Use the new processNaturalLanguage function to handle both action: prefixed and direct action names
         console.log('[DEBUG] Calling processNaturalLanguage with:', userMessageText);
@@ -510,6 +538,8 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
             relevantEntities,
             userContext: updatedUserContext,
             generateDateChips,
+            generateDurationChips,
+            generateSpecialRequestChips,
           });
           botResponseText = brt;
           if (nextChipActions && nextChipActions.length > 0) {
@@ -535,9 +565,11 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
             userMessageText,
             relevantEntities,
             userContext: updatedUserContext,
+            generateDurationChips,
+            generateSpecialRequestChips,
           });
           botResponseText = brt;
-          if (nextChipActions && nextChipActions.length > 0) setChipActions(nextChipActions);
+          if (nextChipActions && nextChipActions.length > 0) applyChipActions(nextChipActions);
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
           if (postAction === 'start_search') setTimeout(() => handleUserMessage('action:start_search'), 100);
         }
@@ -546,45 +578,134 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
       // Date chip handlers
       case 'set_date_this_weekend':
         {
-          const { botResponseText: brt, nextChipActions, contextUpdates, postAction } = handleSetDateThisWeekend({ userContext: updatedUserContext });
+          const { botResponseText: brt, nextChipActions, contextUpdates, postAction } = handleSetDateThisWeekend({
+            userContext: updatedUserContext,
+            generateDurationChips,
+            generateSpecialRequestChips,
+          });
           botResponseText = brt;
           if (nextChipActions && nextChipActions.length > 0) applyChipActions(nextChipActions);
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
           if (postAction === 'start_search') setTimeout(() => handleUserMessage('action:start_search'), 100);
-          else applyChipActions([]); // ensure clear chips for email input
         }
         break;
 
       case 'set_date_next_weekend':
         {
-          const { botResponseText: brt, nextChipActions, contextUpdates, postAction } = handleSetDateNextWeekend({ userContext: updatedUserContext });
+          const { botResponseText: brt, nextChipActions, contextUpdates, postAction } = handleSetDateNextWeekend({
+            userContext: updatedUserContext,
+            generateDurationChips,
+            generateSpecialRequestChips,
+          });
           botResponseText = brt;
           if (nextChipActions && nextChipActions.length > 0) applyChipActions(nextChipActions);
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
           if (postAction === 'start_search') setTimeout(() => handleUserMessage('action:start_search'), 100);
-          else applyChipActions([]);
         }
         break;
 
       case 'set_date_next_month':
         {
-          const { botResponseText: brt, nextChipActions, contextUpdates, postAction } = handleSetDateNextMonth({ userContext: updatedUserContext });
+          const { botResponseText: brt, nextChipActions, contextUpdates, postAction } = handleSetDateNextMonth({
+            userContext: updatedUserContext,
+            generateDurationChips,
+            generateSpecialRequestChips,
+          });
           botResponseText = brt;
           if (nextChipActions && nextChipActions.length > 0) applyChipActions(nextChipActions);
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
           if (postAction === 'start_search') setTimeout(() => handleUserMessage('action:start_search'), 100);
-          else applyChipActions([]);
         }
         break;
 
       case 'set_date_flexible':
         {
-          const { botResponseText: brt, nextChipActions, contextUpdates, postAction } = handleSetDateFlexible({ userContext: updatedUserContext });
+          const { botResponseText: brt, nextChipActions, contextUpdates, postAction } = handleSetDateFlexible({
+            userContext: updatedUserContext,
+            generateDurationChips,
+            generateSpecialRequestChips,
+          });
           botResponseText = brt;
           if (nextChipActions && nextChipActions.length > 0) applyChipActions(nextChipActions);
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
           if (postAction === 'start_search') setTimeout(() => handleUserMessage('action:start_search'), 100);
-          else applyChipActions([]);
+        }
+        break;
+
+      case 'capture_duration':
+        {
+          const { botResponseText: brt, nextChipActions, contextUpdates } = handleCaptureDuration({
+            generateDurationChips,
+            userContext: updatedUserContext,
+          });
+          botResponseText = brt;
+          if (nextChipActions && nextChipActions.length > 0) applyChipActions(nextChipActions);
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+        }
+        break;
+
+      case 'submit_duration':
+        {
+          const { botResponseText: brt, nextChipActions, contextUpdates } = handleSubmitDuration({
+            userMessageText,
+            relevantEntities,
+            userContext: updatedUserContext,
+            generateSpecialRequestChips,
+          });
+          botResponseText = brt;
+          if (nextChipActions && nextChipActions.length > 0) applyChipActions(nextChipActions);
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+        }
+        break;
+
+      case 'set_duration_two_hours':
+      case 'set_duration_half_day':
+      case 'set_duration_full_day':
+      case 'set_duration_one_hour':
+        {
+          const key = identifiedIntent.replace('set_duration_', '');
+          const { botResponseText: brt, nextChipActions, contextUpdates } = handleSetDurationOption({
+            key,
+            userContext: updatedUserContext,
+            generateSpecialRequestChips,
+          });
+          botResponseText = brt;
+          if (nextChipActions && nextChipActions.length > 0) applyChipActions(nextChipActions);
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+        }
+        break;
+
+      case 'capture_special_requests':
+      case 'action:capture_special_requests':
+        {
+          const { botResponseText: brt, nextChipActions, contextUpdates } = handleCaptureSpecialRequests({ userContext: updatedUserContext });
+          botResponseText = brt;
+          if (nextChipActions && nextChipActions.length > 0) applyChipActions(nextChipActions);
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+        }
+        break;
+
+      case 'submit_special_requests':
+        {
+          const { botResponseText: brt, nextChipActions, contextUpdates, postAction } = handleSubmitSpecialRequests({
+            userMessageText,
+            userContext: updatedUserContext,
+          });
+          botResponseText = brt;
+          if (nextChipActions && nextChipActions.length > 0) applyChipActions(nextChipActions);
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+          if (postAction === 'start_search') setTimeout(() => handleUserMessage('action:start_search'), 100);
+        }
+        break;
+
+      case 'skip_special_requests':
+      case 'action:skip_special_requests':
+        {
+          const { botResponseText: brt, nextChipActions, contextUpdates, postAction } = handleSkipSpecialRequests({ userContext: updatedUserContext });
+          botResponseText = brt;
+          if (nextChipActions && nextChipActions.length > 0) applyChipActions(nextChipActions);
+          updatedUserContext = { ...updatedUserContext, ...contextUpdates };
+          if (postAction === 'start_search') setTimeout(() => handleUserMessage('action:start_search'), 100);
         }
         break;
 
@@ -613,7 +734,9 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
           const { botResponseText: brt, contextUpdates, postAction } = handleSetBudgetUnder100({ userContext: updatedUserContext });
           botResponseText = brt;
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
-          if (postAction === 'capture_location') setTimeout(() => handleUserMessage('capture_location'), 100);
+          if (postAction === 'capture_location') {
+            applyChipActions(generateCityChips());
+          }
         }
         break;
 
@@ -622,7 +745,9 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
           const { botResponseText: brt, contextUpdates, postAction } = handleSetBudgetUnder250({ userContext: updatedUserContext });
           botResponseText = brt;
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
-          if (postAction === 'capture_location') setTimeout(() => handleUserMessage('capture_location'), 100);
+          if (postAction === 'capture_location') {
+            applyChipActions(generateCityChips());
+          }
         }
         break;
 
@@ -631,7 +756,9 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
           const { botResponseText: brt, contextUpdates, postAction } = handleSetBudget500_1000({ userContext: updatedUserContext });
           botResponseText = brt;
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
-          if (postAction === 'capture_location') setTimeout(() => handleUserMessage('capture_location'), 100);
+          if (postAction === 'capture_location') {
+            applyChipActions(generateCityChips());
+          }
         }
         break;
 
@@ -640,7 +767,9 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
           const { botResponseText: brt, contextUpdates, postAction } = handleSetBudget1000_2000({ userContext: updatedUserContext });
           botResponseText = brt;
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
-          if (postAction === 'capture_location') setTimeout(() => handleUserMessage('capture_location'), 100);
+          if (postAction === 'capture_location') {
+            applyChipActions(generateCityChips());
+          }
         }
         break;
 
@@ -649,7 +778,9 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
           const { botResponseText: brt, contextUpdates, postAction } = handleSetBudget2000_5000({ userContext: updatedUserContext });
           botResponseText = brt;
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
-          if (postAction === 'capture_location') setTimeout(() => handleUserMessage('capture_location'), 100);
+          if (postAction === 'capture_location') {
+            applyChipActions(generateCityChips());
+          }
         }
         break;
 
@@ -658,7 +789,9 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
           const { botResponseText: brt, contextUpdates, postAction } = handleSetBudget500_1500({ userContext: updatedUserContext });
           botResponseText = brt;
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
-          if (postAction === 'capture_location') setTimeout(() => handleUserMessage('capture_location'), 100);
+          if (postAction === 'capture_location') {
+            applyChipActions(generateCityChips());
+          }
         }
         break;
 
@@ -667,7 +800,9 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
           const { botResponseText: brt, contextUpdates, postAction } = handleSetBudget1500_5000({ userContext: updatedUserContext });
           botResponseText = brt;
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
-          if (postAction === 'capture_location') setTimeout(() => handleUserMessage('capture_location'), 100);
+          if (postAction === 'capture_location') {
+            applyChipActions(generateCityChips());
+          }
         }
         break;
 
@@ -676,7 +811,9 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
           const { botResponseText: brt, contextUpdates, postAction } = handleSetBudget5000Plus({ userContext: updatedUserContext });
           botResponseText = brt;
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
-          if (postAction === 'capture_location') setTimeout(() => handleUserMessage('capture_location'), 100);
+          if (postAction === 'capture_location') {
+            applyChipActions(generateCityChips());
+          }
         }
         break;
 
@@ -685,7 +822,9 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
           const { botResponseText: brt, contextUpdates, postAction } = handleSetBudgetUnder500({ userContext: updatedUserContext });
           botResponseText = brt;
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
-          if (postAction === 'capture_location') setTimeout(() => handleUserMessage('capture_location'), 100);
+          if (postAction === 'capture_location') {
+            applyChipActions(generateCityChips());
+          }
         }
         break;
 
@@ -756,7 +895,9 @@ const useOpenAIChatConcierge = (onPhotographyRequest) => {
           });
           botResponseText = brt;
           updatedUserContext = { ...updatedUserContext, ...contextUpdates };
-          if (postAction === 'start_search') setTimeout(() => handleUserMessage('action:start_search'), 100);
+          if (postAction === 'start_search') {
+            setTimeout(() => handleUserMessage('action:start_search'), 100);
+          }
         }
         break;
 
